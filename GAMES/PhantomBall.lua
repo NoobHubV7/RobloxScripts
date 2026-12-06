@@ -447,7 +447,7 @@ local function deflect()
 	if UserInputService:GetFocusedTextBox() or (chatInputBar and chatInputBar.IsFocused) then
 		return nil
 	end
-
+ local now = os.clock()
 	if not isOwnerAlive(state.Owner) then
 		return nil
 	end
@@ -502,7 +502,7 @@ local function deflect()
 			end
 		end)
 	end
-    targetRemote:FireServer(makeArgs())
+ targetRemote:FireServer(makeArgs())
 end
 
 local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
