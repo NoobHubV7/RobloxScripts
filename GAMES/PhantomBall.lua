@@ -718,7 +718,7 @@ function doParry(time)
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then return end
 	if SpamParry and (tick() - lastTime) >= (CPS or time) then
 		lastTime = tick()
-		targetRemote:FireServer(makeArgs())
+		deflect()
 	end
 end
 
