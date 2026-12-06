@@ -155,7 +155,7 @@ local function applyClashPressure(window, targetPlayer, isInClashFn)
 	return val * (1 - math.clamp((elapsed - 15) / 7, 0, 1))
 end
 
-local remote = getBlock()
+local targetRemote = getBlock()
 local enabled = false
 local Parried = false
 local SpamParry = false
@@ -582,8 +582,6 @@ end
 local function getData()
 	return (type(BallReplicator) == "table") and BallReplicator.syncData or nil
 end
-
-local targetRemote = remote or getBlock()
 
 local function isInClash(targetPlayer, ballPart)
 	if not targetPlayer then
