@@ -663,7 +663,7 @@ RunService.PreSimulation:Connect(function()
 	local snap = history and history[#history]
 	local snapLatency = getSnapLatencySec(snap)
 	if mode == "Latency" then
-		Config.HorizonSec = (Config.BaseHorizonSec + 0.07) + snapLatency
+		Config.HorizonSec = (Config.BaseHorizonSec + 0.06) + snapLatency
 	elseif mode == "Instant" then
 		if Config.HorizonSec > 0.135 then Config.HorizonSec = Config.BaseHorizonSec end
 	end
