@@ -35,8 +35,8 @@ local lastTime = 0
 
 local Config = {
 	RayEnabled = true,
-	BaseHorizonSec = 0.145,
-	HorizonSec = 0.145,
+	BaseHorizonSec = 0.135,
+	HorizonSec = 0.135,
 	Samples = 16,
 	CurvePull = 1,
 	Thickness = 0.14,
@@ -448,12 +448,6 @@ local function deflect()
  local now = os.clock()
 	if not isOwnerAlive(state.Owner) then
 		return nil
-	end
-
-	if CAnimationManager and type(CAnimationManager.SendStatus) == "function" then
-		pcall(function()
-			CAnimationManager:SendStatus("BlockStatus", 1)
-		end)
 	end
 
 	local range = state.Owner:GetAttribute("DeflectRange")
