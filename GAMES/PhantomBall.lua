@@ -5,9 +5,9 @@ end
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local tsFolder = ReplicatedStorage:WaitForChild("TS")
 local chatInputBar = game:GetService("TextChatService"):WaitForChild("ChatInputBarConfiguration")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local tsFolder = ReplicatedStorage:WaitForChild("TS")
 local Workspace = game:GetService("Workspace")
 local Compkiller = loadstring(game:HttpGet("https://raw.githubusercontent.com/NoobHubV7/RobloxScripts/refs/heads/main/library/Compkiller.luau"))()
 
@@ -458,7 +458,7 @@ local function deflect()
 		end)
 	end
 
-	local range = state.Owner:GetAttribute("DeflectRange") or state.DeflectDistance
+	local range = state.Owner:GetAttribute("DeflectRange")
 	local predicted = false
 	if BallFeel and type(BallFeel.TryPredictParry) == "function" then
 		local okPred, resPred = pcall(function()
