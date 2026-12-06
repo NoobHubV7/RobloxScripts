@@ -46,8 +46,6 @@ local Config = {
 	TrimPassedTrail = true,
 	OnlyWhenTargeted = true,
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
-	TriggerWindowSec = 0.05,
-	LeadMarginSec = 0.015,
 	CooldownSec = 0.25,
 }
 
@@ -513,32 +511,18 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
 		return false
 	end
 
-	local myPos = getRootPosition(player)
-	if not myPos then
+	local currentPos = getRootPosition(player)
+	if not currentPos then
 		return false
 	end
 
-	local radius = syncParryRadius()
-	local bestEta = nil
-	local steps = math.max(Config.Samples, 16)
-
-	for i = 1, steps do
-		local dtAhead = Config.HorizonSec * (i / steps)
-		local pt = simulateAtOffset(br, snap, targetPos, age + dtAhead)
-		if typeof(pt) == "Vector3" then
-			if (pt - myPos).Magnitude <= radius then
-				bestEta = dtAhead
-				break
-			end
-		end
-	end
-
-	if not bestEta then
+	local deflectRange = syncParryRadius()
+	local predictionPos = simulateAtOffset(br, snap, targetPos, age + Config.HorizonSec)
+	if typeof(predictionPos) ~= "Vector3" then
 		return false
 	end
 
-	local effectiveEta = math.max(0, bestEta - snapLatency - Config.LeadMarginSec)
-	return effectiveEta <= Config.TriggerWindowSec
+	return (predictionPos - currentPos).Magnitude <= deflectRange
 end
 
 local segmentPool = {}
@@ -686,7 +670,7 @@ RunService.PreSimulation:Connect(function()
 	local history = (type(BallReplicator) == "table") and BallReplicator.history
 	local snap = history and history[#history]
 	local snapLatency = getSnapLatencySec(snap)
-	Config.HorizonSec = Config.BaseHorizonSec
+	Config.HorizonSec = Config.BaseHorizonSec + snapLatency
 end)
 
 RunService.Heartbeat:Connect(function()
