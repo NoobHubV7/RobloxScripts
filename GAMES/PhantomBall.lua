@@ -35,8 +35,8 @@ local lastTime = 0
 
 local Config = {
 	RayEnabled = true,
-	BaseHorizonSec = 0.195,
-	HorizonSec = 0.195,
+	BaseHorizonSec = 0.145,
+	HorizonSec = 0.145,
 	Samples = 16,
 	CurvePull = 1,
 	Thickness = 0.14,
