@@ -46,7 +46,7 @@ local Config = {
 	TrimPassedTrail = true,
 	OnlyWhenTargeted = true,
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
-	TriggerWindowSec = 0.09,
+	TriggerWindowSec = 0.05,
 	LeadMarginSec = 0.015,
 	CooldownSec = 0.25,
 }
