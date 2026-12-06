@@ -670,7 +670,6 @@ RunService.PreSimulation:Connect(function()
 	local history = (type(BallReplicator) == "table") and BallReplicator.history
 	local snap = history and history[#history]
 	local snapLatency = getSnapLatencySec(snap)
-	Config.HorizonSec = Config.BaseHorizonSec + snapLatency
 end)
 
 RunService.Heartbeat:Connect(function()
