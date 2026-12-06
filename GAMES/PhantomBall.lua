@@ -626,7 +626,7 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
-	return (ballPos - targetPos).Magnitude <= (playerPos - targetPos).Magnitude
+	return (ballPos - targetPos).Magnitude <= (playerPos - targetPos).Magnitude or (playerPos - targetPos).Magnitude <= 30
 end
 
 function createVisualizer()
