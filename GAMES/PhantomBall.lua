@@ -714,7 +714,7 @@ RunService.Heartbeat:Connect(function()
 	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried then
+	if enabled and ready and not Parried and not SpamParry then
 		Parried = true
         deflect()
 		print("Success")
