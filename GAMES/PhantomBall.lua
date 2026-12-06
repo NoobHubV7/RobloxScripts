@@ -442,59 +442,57 @@ local function getBallDistance(plr)
 end
 
 local function deflect()
-	if UserInputService:GetFocusedTextBox() or (chatInputBar and chatInputBar.IsFocused) then
-		return nil
-	end
- local now = os.clock()
-	if not isOwnerAlive(state.Owner) then
-		return nil
-	end
-
-	local range = state.Owner:GetAttribute("DeflectRange")
-	local predicted = false
-	if BallFeel and type(BallFeel.TryPredictParry) == "function" then
-		local okPred, resPred = pcall(function()
-			return BallFeel.TryPredictParry(range)
-		end)
-		if okPred and resPred then
-			predicted = true
-			local ping2 = state.Owner:GetNetworkPing() * 2
-			state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
-			state.PendingPredictUntil = nil
-		else
-			state.PendingPredictUntil = now + estimateWindow(getBallSpeed(), state.Owner)
-			state.PendingPredictRange = range
-			state.PendingPressAt = now
-		end
-	end
-
-	local v126 = not predicted
-	local v127 = v126
-	if v127 then
-		local speed = getBallSpeed()
-		local win = estimateWindow(speed, state.Owner)
-		local distDiff = getBallDistance(state.Owner) - range
-		if distDiff > 0 then
-			v127 = (speed <= 0.0001) or (distDiff / speed > win * 0.3)
-		else
-			v127 = false
-		end
-	end
-
-	local v131 = 0
-	if state.PendingPredictUntil ~= nil then
-		v131 = math.max(state.PendingPredictUntil - now, 0)
-	end
-
-	if BindableManager and type(BindableManager.GetEvent) == "function" then
-		pcall(function()
-			local ev = BindableManager:GetEvent("LocalBlockFeedback")
-			if ev and type(ev.Fire) == "function" then
-				ev:Fire(v127, v126, v131)
-			end
-		end)
-	end
- targetRemote:FireServer(makeArgs())
+	if mode == "Instant" then
+    	if UserInputService:GetFocusedTextBox() or (chatInputBar and chatInputBar.IsFocused) then
+		    return nil
+	    end
+        local now = os.clock()
+	    if not isOwnerAlive(state.Owner) then
+		    return nil
+	    end
+	    local range = state.Owner:GetAttribute("DeflectRange")
+	    local predicted = false
+	    if BallFeel and type(BallFeel.TryPredictParry) == "function" then
+		    local okPred, resPred = pcall(function()
+			    return BallFeel.TryPredictParry(range)
+		    end)
+		    if okPred and resPred then
+			    predicted = true
+			    local ping2 = state.Owner:GetNetworkPing() * 2
+			    state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
+			    state.PendingPredictUntil = nil
+		    else
+			    state.PendingPredictUntil = now + estimateWindow(getBallSpeed(), state.Owner)
+			    state.PendingPredictRange = range
+			    state.PendingPressAt = now
+		    end
+	    end
+	    local v126 = not predicted
+	    local v127 = v126
+	    if v127 then
+		    local speed = getBallSpeed()
+		    local win = estimateWindow(speed, state.Owner)
+		    local distDiff = getBallDistance(state.Owner) - range
+		    if distDiff > 0 then
+			    v127 = (speed <= 0.0001) or (distDiff / speed > win * 0.3)
+		    else
+			    v127 = false
+		    end
+	    end
+	    local v131 = 0
+	    if state.PendingPredictUntil ~= nil then
+	    	v131 = math.max(state.PendingPredictUntil - now, 0)
+	    end
+	    if BindableManager and type(BindableManager.GetEvent) == "function" then
+		    pcall(function()
+			    local ev = BindableManager:GetEvent("LocalBlockFeedback")
+			    if ev and type(ev.Fire) == "function" then
+				    ev:Fire(v127, v126, v131)
+			    end
+		    end)
+	    end
+    end
+    if mode == "Latency" or mode == "Instant" then targetRemote:FireServer(makeArgs()) end
 end
 
 local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
@@ -664,6 +662,11 @@ RunService.PreSimulation:Connect(function()
 	local history = (type(BallReplicator) == "table") and BallReplicator.history
 	local snap = history and history[#history]
 	local snapLatency = getSnapLatencySec(snap)
+	if mode == "Latency" then
+		Config.HorizonSec = (Config.BaseHorizonSec + 0.07) + snapLatency
+	elseif mode == "Instant" then
+		if Config.HorizonSec > 0.135 then Config.HorizonSec = Config.BaseHorizonSec end
+	end
 end)
 
 RunService.Heartbeat:Connect(function()
@@ -755,20 +758,26 @@ do
 		Type = "Single"
 	})
 	local main = combat:DrawSection({ Name = "Combat" })
-	main:AddTextBox({
-		Name = "Spam CPS",
-		Default = "25",
-		PlaceholderText = "number",
-		ClearTextOnFocus = false,
-		Callback = function(Value)
-			local num = tonumber(Value)
-			if num and num > 0 then
-				CPS = 1 / num
-			elseif Value == "max" then
-				CPS = nil
-			end
+	main:AddDropdown({
+	    Name = "Parry Latency",
+	    Default = "Latency",
+	    Flag = "jdjskfjej",
+	    Values = {"Latency","Instant"},
+	    Callback = function(value)
+		    mode = value
 		end
-	})
+    })
+	main:AddSlider({
+    	Name = "Clicks Per Second",
+	    Min = 1,
+	    Max = 120,
+	    Default = 30,
+	    Round = 0,
+	    Flag = "dhjwidujd",
+	    Callback = function(Value)
+		    CPS = 1 / Value
+		end
+    });
 	main:AddToggle({
 		Name = "Auto Parry",
 		Flag = "zjwkdncheiw",
