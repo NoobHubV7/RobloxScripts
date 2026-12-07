@@ -71,9 +71,9 @@ local function getBlock()
 	end
 end
 
-local function makeArgs(pressType)
+local function makeArgs()
 	local b = buffer.create(35)
-	buffer.writeu8(b, 0, pressType or 1)
+	buffer.writeu8(b, 0, 1)
 
 	local cam = Workspace.CurrentCamera
 	local cf = cam and cam.CFrame or CFrame.identity
@@ -479,15 +479,7 @@ local function deflect()
 		return
 	end
 
-	if UserInputService:GetFocusedTextBox() or (chatInputBar and chatInputBar.IsFocused) then
-		return
-	end
-
 	local now = os.clock()
-	if now - lastDeflectCallAt < 0.008 then
-		return
-	end
-	lastDeflectCallAt = now
 
 	if not isOwnerAlive(state.Owner) then
 		return
@@ -521,7 +513,7 @@ local function deflect()
 		emitLocalBlockFeedback(predicted, now)
 	end
 
-	remote:FireServer(makeArgs(1))
+	remote:FireServer(makeArgs())
 end
 
 local function onClientTick()
@@ -556,7 +548,7 @@ local function onClientTick()
 	end
 end
 
-local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
+local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTime)
 	if not br or not snap or typeof(snap.position) ~= "Vector3" then
 		return false
 	end
@@ -572,26 +564,23 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
 	local deflectRange = syncParryRadius()
 	local speed = (type(snap.speed) == "number" and snap.speed > 0 and snap.speed) or getBallSpeed()
 
-	-- Tốc độ tối đa lên tới 600: bóng càng nhanh thì bán kính kích hoạt càng thu gọn để giữ độ sát
-	local maxRefSpeed = 600
-	local speedRatio = math.clamp((speed - BASE_SPEED) / math.max(maxRefSpeed - BASE_SPEED, 1), 0, 1)
-	local radiusScale = 0.72 - (0.40 * speedRatio) -- ~0.72 khi chậm, ~0.32 khi đạt 600
-	local effectiveRadius = deflectRange * radiusScale
+	-- Vùng kích hoạt đồng nhất cho cả bóng chậm và bóng nhanh (không sát cũng không rộng)
+	local baseRadius = deflectRange * 0.58
+	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
+	local triggerRadius = math.min(baseRadius + stepPad, deflectRange * 0.72)
 
 	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, age)
 	if typeof(currentBallPos) ~= "Vector3" then
 		return false
 	end
 
-	if (currentBallPos - currentPos).Magnitude <= effectiveRadius then
+	if (currentBallPos - currentPos).Magnitude <= triggerRadius then
 		return true
 	end
 
-	-- Bước dự đoán ngắn tỉ lệ nghịch nhẹ theo tốc độ để bóng 600 không bị bay lướt qua giữa 2 frame
-	local stepAhead = math.clamp(0.025 - (0.012 * speedRatio), 0.01, 0.025)
-	local nextPos = simulateAtOffset(br, snap, targetPos, age + stepAhead)
+	local nextPos = simulateAtOffset(br, snap, targetPos, age + deltaTime)
 	if typeof(nextPos) == "Vector3" then
-		return (nextPos - currentPos).Magnitude <= effectiveRadius
+		return (nextPos - currentPos).Magnitude <= triggerRadius
 	end
 
 	return false
@@ -749,7 +738,7 @@ RunService.PreSimulation:Connect(function()
 	end
 end)
 
-RunService.Heartbeat:Connect(function()
+RunService.Heartbeat:Connect(function(dt)
 	onClientTick()
 	if visual and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
 		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
@@ -788,7 +777,7 @@ RunService.Heartbeat:Connect(function()
 		drawPts = trimTrailBehindBall(drawPts, ballPos)
 	end
 
-	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency)
+	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
 	if enabled and ready and not Parried and not SpamParry then
