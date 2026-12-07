@@ -570,12 +570,31 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
 	end
 
 	local deflectRange = syncParryRadius()
-	local predictionPos = simulateAtOffset(br, snap, targetPos, age + Config.HorizonSec)
-	if typeof(predictionPos) ~= "Vector3" then
+	local horizon = Config.HorizonSec
+	local samples = math.max(Config.Samples or 16, 4)
+
+	-- Tìm thời điểm (bestEta) mà quỹ đạo bóng tiến gần vị trí người chơi nhất trong khoảng horizon
+	local bestEta = nil
+	local minDist = math.huge
+
+	for i = 0, samples do
+		local eta = (i / samples) * horizon
+		local posAtEta = simulateAtOffset(br, snap, targetPos, age + eta)
+		if typeof(posAtEta) == "Vector3" then
+			local dist = (posAtEta - currentPos).Magnitude
+			if dist < minDist then
+				minDist = dist
+				bestEta = eta
+			end
+		end
+	end
+
+	if not bestEta or minDist > deflectRange then
 		return false
 	end
 
-	return (predictionPos - currentPos).Magnitude <= deflectRange
+	local maxTriggerEta = (mode == "Instant") and 0.04 or horizon
+	return bestEta <= maxTriggerEta
 end
 
 local segmentPool = {}
@@ -687,7 +706,7 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
-	return (ballPos - targetPos).Magnitude <= (playerPos - targetPos).Magnitude or (playerPos - targetPos).Magnitude <= 30
+	return (ballPos - targetPos).Magnitude <= (playerPos - targetPos).Magnitude or (playerPos - targetPos).Magnitude <= 4
 end
 
 function createVisualizer()
