@@ -593,7 +593,7 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
 		return false
 	end
 
-	local maxTriggerEta = (mode == "Instant") and 0.04 or horizon
+	local maxTriggerEta = (mode == "Instant") and 0.07 or horizon
 	return bestEta <= maxTriggerEta
 end
 
