@@ -570,31 +570,31 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency)
 	end
 
 	local deflectRange = syncParryRadius()
-	local horizon = Config.HorizonSec
-	local samples = math.max(Config.Samples or 16, 4)
+	local speed = (type(snap.speed) == "number" and snap.speed > 0 and snap.speed) or getBallSpeed()
 
-	-- Tìm thời điểm (bestEta) mà quỹ đạo bóng tiến gần vị trí người chơi nhất trong khoảng horizon
-	local bestEta = nil
-	local minDist = math.huge
+	-- Tốc độ tối đa lên tới 600: bóng càng nhanh thì bán kính kích hoạt càng thu gọn để giữ độ sát
+	local maxRefSpeed = 600
+	local speedRatio = math.clamp((speed - BASE_SPEED) / math.max(maxRefSpeed - BASE_SPEED, 1), 0, 1)
+	local radiusScale = 0.72 - (0.40 * speedRatio) -- ~0.72 khi chậm, ~0.32 khi đạt 600
+	local effectiveRadius = deflectRange * radiusScale
 
-	for i = 0, samples do
-		local eta = (i / samples) * horizon
-		local posAtEta = simulateAtOffset(br, snap, targetPos, age + eta)
-		if typeof(posAtEta) == "Vector3" then
-			local dist = (posAtEta - currentPos).Magnitude
-			if dist < minDist then
-				minDist = dist
-				bestEta = eta
-			end
-		end
-	end
-
-	if not bestEta or minDist > deflectRange then
+	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, age)
+	if typeof(currentBallPos) ~= "Vector3" then
 		return false
 	end
 
-	local maxTriggerEta = (mode == "Instant") and 0.09 or horizon
-	return bestEta <= maxTriggerEta
+	if (currentBallPos - currentPos).Magnitude <= effectiveRadius then
+		return true
+	end
+
+	-- Bước dự đoán ngắn tỉ lệ nghịch nhẹ theo tốc độ để bóng 600 không bị bay lướt qua giữa 2 frame
+	local stepAhead = math.clamp(0.025 - (0.012 * speedRatio), 0.01, 0.025)
+	local nextPos = simulateAtOffset(br, snap, targetPos, age + stepAhead)
+	if typeof(nextPos) == "Vector3" then
+		return (nextPos - currentPos).Magnitude <= effectiveRadius
+	end
+
+	return false
 end
 
 local segmentPool = {}
