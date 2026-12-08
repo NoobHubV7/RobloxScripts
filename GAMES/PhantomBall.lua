@@ -163,6 +163,7 @@ local ShowVisualizer = false
 local visual
 local CPS = 1 / 30
 local lastAutoParryAt = 0
+local mode = "Latency"
 
 local function refreshBall()
 	if not ball or not ball.Parent then
@@ -376,7 +377,6 @@ local BindableManager = requireByName("BindableManager", "BindableManager")
 local BallFeel = requireByName("BallFeel", "BallFeel")
 local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
-local BallReplicator = requireByName("BallReplicator", "BallReplicator")
 local Parried = false
 
 local g = (type(getrenv) == "function" and rawget(getrenv(), "_G")) or _G
