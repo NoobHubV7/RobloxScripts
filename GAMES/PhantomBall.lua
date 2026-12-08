@@ -567,7 +567,7 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	-- Vùng kích hoạt đồng nhất cho cả bóng chậm và bóng nhanh (không sát cũng không rộng)
 	local baseRadius = deflectRange * 0.58
 	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
-	local triggerRadius = math.min(baseRadius + stepPad, deflectRange * 0.72)
+	local triggerRadius = math.min(baseRadius + stepPad, deflectRange)
 
 	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, age)
 	if typeof(currentBallPos) ~= "Vector3" then
