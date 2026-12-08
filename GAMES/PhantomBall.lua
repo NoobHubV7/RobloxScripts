@@ -373,11 +373,11 @@ local function requireByName(name, exportKey)
 end
 
 local CAnimationManager = requireByName("CAnimationManager", "CAnimationManager")
-local BindableManager = requireByName("BindableManager", "BindableManager")
 local BallFeel = requireByName("BallFeel", "BallFeel")
 local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
 local Parried = false
+local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
 
 local g = (type(getrenv) == "function" and rawget(getrenv(), "_G")) or _G
 
@@ -467,9 +467,8 @@ local function emitLocalBlockFeedback(predicted, now)
 	end
 
 	pcall(function()
-		local ev = BindableManager:GetEvent("LocalBlockFeedback")
-		if ev and type(ev.Fire) == "function" then
-			ev:Fire(v127, v126, v131)
+		if BindableEvent and type(BindableEvent.Fire) == "function" then
+			BindableEvent:Fire(v127, v126, v131)
 		end
 	end)
 end
