@@ -484,11 +484,7 @@ local function deflect()
 	if not isOwnerAlive(state.Owner) then
 		return
 	end
-
-	local remote = targetRemote or getBlock()
-	if not remote then
-		return
-	end
+ targetRemote:FireServer(makeArgs())
 	if mode == "Instant" then
 		local range = syncParryRadius()
 		local predicted = false
@@ -499,7 +495,7 @@ local function deflect()
 			end)
 			if okPred and resPred then
 				predicted = true
-				local ping2 = (game.Stats.Network.ServerStatsItem["Data Ping"]:GetValue() * 0.001) * 2
+				local ping2 = state.Owner:GetNetworkPing() * 2
 				state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
 				state.PendingPredictUntil = nil
 			else
@@ -511,7 +507,6 @@ local function deflect()
 
 		emitLocalBlockFeedback(predicted, now)
 	end
-	remote:FireServer(makeArgs())
 end
 
 local function onClientTick()
