@@ -790,6 +790,7 @@ RunService.Heartbeat:Connect(function(dt)
 					Parried = false
 				end
 			end
+			RunService.PostSimulation:Wait()
 		end
 	end
 end)
