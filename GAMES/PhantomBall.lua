@@ -489,7 +489,6 @@ local function deflect()
 	if not remote then
 		return
 	end
-    remote:FireServer(makeArgs())
 	if mode == "Instant" then
 		local range = syncParryRadius()
 		local predicted = false
@@ -512,6 +511,7 @@ local function deflect()
 
 		emitLocalBlockFeedback(predicted, now)
 	end
+	remote:FireServer(makeArgs())
 end
 
 local function onClientTick()
