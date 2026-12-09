@@ -686,7 +686,7 @@ local function isInClash(targetPlayer, ballPart)
     local ratio = speed / 600
     local spamDist = radius + (math.max(radius, 34) - radius) * ratio
 
-	if (ballPos - playerPos).Magnitude > spamDist and (playerPos - targetPos).Magnitude > spamDist then
+	if (ballPos - playerPos).Magnitude > spamDist or (playerPos - targetPos).Magnitude > spamDist then
 		return false
 	end
 
