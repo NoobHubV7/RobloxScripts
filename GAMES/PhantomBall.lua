@@ -667,10 +667,6 @@ local function isInClash(targetPlayer, ballPart)
 	local playerPos = myRoot.Position
 	local targetPos = otherRoot.Position
 
-	if (playerPos - targetPos).Magnitude > 30 then
-		return false
-	end
-
 	local sync = getData()
 	if not sync or type(sync.Speed) ~= "number" or sync.Speed < 10 then
 		return false
@@ -682,6 +678,15 @@ local function isInClash(targetPlayer, ballPart)
 		or nil
 
 	if not ballPos then
+		return false
+	end
+
+	local speed = math.clamp(sync.Speed, 0, 600)
+    local radius = syncParryRadius()
+    local ratio = speed / 600
+    local spamDist = radius + (math.max(radius, 34) - radius) * ratio
+
+	if (ballPos - playerPos).Magnitude > spamDist and (playerPos - targetPos).Magnitude > spamDist then
 		return false
 	end
 
