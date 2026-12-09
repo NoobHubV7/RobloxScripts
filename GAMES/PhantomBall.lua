@@ -505,7 +505,7 @@ local function deflect()
 
 		emitLocalBlockFeedback(predicted, now)
 	end
- targetRemote:FireServer(makeArgs())
+    getBlock():FireServer(makeArgs())
 end
 
 local function onClientTick()
