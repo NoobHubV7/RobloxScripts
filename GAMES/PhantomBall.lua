@@ -484,7 +484,6 @@ local function deflect()
 	if not isOwnerAlive(state.Owner) then
 		return
 	end
- targetRemote:FireServer(makeArgs())
 	if mode == "Instant" then
 		local range = syncParryRadius()
 		local predicted = false
@@ -507,6 +506,7 @@ local function deflect()
 
 		emitLocalBlockFeedback(predicted, now)
 	end
+ targetRemote:FireServer(makeArgs())
 end
 
 local function onClientTick()
@@ -557,7 +557,6 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	local deflectRange = syncParryRadius()
 	local speed = (type(snap.speed) == "number" and snap.speed > 0 and snap.speed) or getBallSpeed()
 
-	-- Vùng kích hoạt đồng nhất cho cả bóng chậm và bóng nhanh (không sát cũng không rộng)
 	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
 	local triggerRadius = math.min(deflectRange + stepPad, deflectRange)
 
