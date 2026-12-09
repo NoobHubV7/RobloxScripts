@@ -671,16 +671,11 @@ local function isInClash(targetPlayer, ballPart)
 	if not sync or type(sync.Speed) ~= "number" or sync.Speed < 10 then
 		return false
 	end
-
 	local activeBall = refreshBall()
-	local ballPos = (ballPart and ballPart:IsA("BasePart")) and ballPart.Position
-		or (activeBall and activeBall.Position)
-		or nil
-
+	local ballPos = (type(BallReplicator) == "table" and BallReplicator.history and #BallReplicator.history > 0 and typeof(BallReplicator.history[#BallReplicator.history].position) == "Vector3" and BallReplicator.history[#BallReplicator.history].position)
 	if not ballPos then
 		return false
 	end
-
 	local speed = math.clamp(sync.Speed, 0, 600)
     local radius = syncParryRadius()
     local ratio = speed / 600
