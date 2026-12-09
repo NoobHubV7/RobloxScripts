@@ -164,6 +164,7 @@ local visual
 local CPS = 1 / 30
 local lastAutoParryAt = 0
 local mode = "Latency"
+local lastTime = 0
 
 local function refreshBall()
 	if not ball or not ball.Parent then
@@ -781,7 +782,15 @@ RunService.Heartbeat:Connect(function(dt)
 	if enabled and ready and not Parried and not SpamParry then
 		Parried = true
 		deflect()
-		print("Success")
+		lastTime = tick()
+		while true do
+		    if not Parried then break end
+		    if Parried then
+				if workspace:GetAttribute("GameBallTarget") == player.UserId and (tick() - lastTime) >= 1.0 then
+					Parried = false
+				end
+			end
+		end
 	end
 end)
 
