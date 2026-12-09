@@ -34,6 +34,7 @@ local g = (type(getrenv) == "function" and rawget(getrenv(), "_G")) or _G
 local lastTime = 0
 local seqCounter = math.random(0, 65535)
 local lastDeflectCallAt = -math.huge
+local lastTime2 = 0
 
 local Config = {
 	RayEnabled = true,
@@ -164,7 +165,6 @@ local visual
 local CPS = 1 / 30
 local lastAutoParryAt = 0
 local mode = "Latency"
-local lastTime = 0
 
 local function refreshBall()
 	if not ball or not ball.Parent then
@@ -774,11 +774,11 @@ RunService.Heartbeat:Connect(function(dt)
 	if enabled and ready and not Parried and not SpamParry then
 		Parried = true
 		deflect()
-		lastTime = tick()
+		lastTime2 = tick()
 		while true do
 		    if not Parried then break end
 		    if Parried then
-				if workspace:GetAttribute("GameBallTarget") == player.UserId and (tick() - lastTime) >= 1.0 then
+				if workspace:GetAttribute("GameBallTarget") == player.UserId and (tick() - lastTime2) >= 1.0 then
 					Parried = false
 				end
 			end
