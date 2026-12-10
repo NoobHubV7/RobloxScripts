@@ -34,6 +34,10 @@ local g = (type(getrenv) == "function" and rawget(getrenv(), "_G")) or _G
 local lastTime = 0
 local seqCounter = math.random(0, 65535)
 local lastDeflectCallAt = -math.huge
+local trainingRemotes = ReplicatedStorage.Training.Remotes
+local ballStateRemote = trainingRemotes.BallState
+local eventRemote = trainingRemotes.Event
+local snapshot = {}
 
 local Config = {
 	RayEnabled = true,
@@ -703,6 +707,30 @@ end
 
 Workspace:GetAttributeChangedSignal("GameBallTarget"):Connect(function()
 	Parried = false
+end)
+
+ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, goalUserId, goalTargetId, speed)
+	if typeof(areaModel) == "Instance" and typeof(pos) == "Vector3" and typeof(vel) == "Vector3" and type(serverTime) == "number" then
+		if snapshot and serverTime <= snapshot.Time then
+			return
+		end
+		snapshot = {
+			Area = areaModel,
+			Position = pos,
+			Velocity = vel,
+			Time = serverTime,
+			GoalUserId = goalUserId,
+			GoalTargetId = goalTargetId,
+			Speed = tonumber(speed) or vel.Magnitude,
+			ReceivedAt = os.clock(),
+		}
+	end
+end)
+
+eventRemote.OnClientEvent:Connect(function(kind)
+	if kind == "BallDespawn" or kind == "Kill" then
+		snapshot = nil
+	end
 end)
 
 task.spawn(function()
