@@ -783,3 +783,235 @@ function createVisualizer()
 	visual.CastShadow = true
 	visual.Color = Color3.fromRGB(0, 255, 0)
 end
+
+Workspace:GetAttributeChangedSignal("GameBallTarget"):Connect(function()
+	Parried = false
+end)
+
+ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, goalUserId, goalTargetId, speed)
+	if typeof(areaModel) == "Instance" and typeof(pos) == "Vector3" and typeof(vel) == "Vector3" and type(serverTime) == "number" then
+		local entry = getOrBuildAreaEntry(areaModel)
+		if not entry then
+			return
+		end
+		if entry.Snapshot and serverTime <= entry.Snapshot.Time then
+			return
+		end
+		entry.Snapshot = {
+			Position = pos,
+			Velocity = vel,
+			Time = serverTime,
+			GoalUserId = goalUserId,
+			GoalTargetId = goalTargetId,
+			Speed = tonumber(speed) or vel.Magnitude,
+			ReceivedAt = os.clock(),
+		}
+	end
+end)
+
+eventRemote.OnClientEvent:Connect(function(kind, areaModel)
+	if kind == "BallDespawn" then
+		if typeof(areaModel) == "Instance" and trainingAreas[areaModel] then
+			trainingAreas[areaModel].Snapshot = nil
+		end
+	elseif kind == "Kill" then
+		if typeof(areaModel) == "Instance" and trainingAreas[areaModel] then
+			trainingAreas[areaModel].Snapshot = nil
+		else
+			for _, entry in pairs(trainingAreas) do
+				entry.Snapshot = nil
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	while task.wait(0.1) do
+		if ShowVisualizer and not visual then
+			createVisualizer()
+		elseif not ShowVisualizer and visual then
+			visual:Destroy()
+			visual = nil
+		end
+	end
+end)
+
+RunService.PreSimulation:Connect(function()
+	syncParryRadius()
+	Config.HorizonSec = Config.BaseHorizonSec
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	onClientTick()
+	if visual and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
+		local deflectRange = syncParryRadius()
+		local speed = getBallSpeed()
+		local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
+		local activeRadius = deflectRange + stepPad
+		local diam = activeRadius * 2
+		visual.Size = visual.Size:Lerp(Vector3.new(diam, diam, diam), 0.4)
+	end
+
+	if not Config.RayEnabled or type(BallReplicator) ~= "table" or not BallReplicator.hasState then
+		renderCurve({})
+		return
+	end
+
+	local history = BallReplicator.history
+	local snap = history and history[#history]
+	if not snap or typeof(snap.position) ~= "Vector3" then
+		renderCurve({})
+		return
+	end
+
+	local snapLatency = getSnapLatencySec(snap)
+
+	local targetPos = getTargetPosFromSnap(snap)
+	local age = snapLatency
+
+	local rawPts = {}
+	for i = 0, Config.Samples do
+		local alpha = i / Config.Samples
+		local offset = age + Config.HorizonSec * alpha
+		local pt = simulateAtOffset(BallReplicator, snap, targetPos, offset)
+		if pt then
+			table.insert(rawPts, pt)
+		end
+	end
+
+	local drawPts = buildSmoothCurvePoints(rawPts, Config.CurvePull)
+	if Config.TrimPassedTrail and #drawPts >= 2 then
+		local ballPos = getCurrentBallPosition(BallReplicator, snap, targetPos, age)
+		drawPts = trimTrailBehindBall(drawPts, ballPos)
+	end
+
+	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
+	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
+
+	if enabled and ready and not Parried and not SpamParry then
+		Parried = true
+		deflect()
+	end
+end)
+
+function doParry(time)
+	if not SpamParry or (tick() - lastTime) < (CPS or time) then
+		return
+	end
+	if SpamParry and (tick() - lastTime) >= (CPS or time) then
+		lastTime = tick()
+		deflect()
+	end
+end
+
+RunService.PreRender:Connect(doParry)
+RunService.PreSimulation:Connect(doParry)
+RunService.PostSimulation:Connect(doParry)
+
+RunService.PostSimulation:Connect(function()
+	if AutoSpam then
+		SpamParry = isInClash(player, refreshBall())
+	else
+		SpamParry = false
+	end
+end)
+
+RunService.PreRender:Connect(function()
+	if not visual then
+		return
+	end
+	if SpamParry then
+		visual.Color = visual.Color:Lerp(Color3.fromRGB(0, 0, 0), 0.4)
+	else
+		visual.Color = visual.Color:Lerp(Color3.fromRGB(255, 255, 255), 0.4)
+	end
+end)
+
+RunService.PostSimulation:Connect(function()
+	if not enabled then
+		return
+	end
+
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local cam = Workspace.CurrentCamera
+	if not (hrp and cam) then
+		return
+	end
+
+	local entry = getCurrentTrainingEntry(hrp.Position)
+	local snap = entry and entry.Snapshot
+	if not snap or snap.GoalUserId ~= player.UserId then
+		return
+	end
+
+	if lastParriedSnapTime == snap.Time then
+		return
+	end
+
+	local predictionPos = Config:SimulateFrom(snap, nil, nil)
+	if typeof(predictionPos) == "Vector3" and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
+		lastParriedSnapTime = snap.Time
+		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
+	end
+end)
+
+task.wait(1.5)
+
+do
+	local combat = Window:DrawTab({
+		Name = "Combat",
+		Icon = "swords",
+		Type = "Single"
+	})
+	local main = combat:DrawSection({ Name = "Combat" })
+	main:AddSlider({
+		Name = "Clicks Per Second",
+		Min = 1,
+		Max = 120,
+		Default = 30,
+		Round = 0,
+		Flag = "dhjwidujd",
+		Callback = function(Value)
+			CPS = 1 / Value
+		end
+	})
+	main:AddToggle({
+		Name = "Auto Parry",
+		Flag = "zjwkdncheiw",
+		Default = false,
+		Callback = function(state)
+			enabled = state
+			if not state then
+				Parried = false
+				lastParriedSnapTime = nil
+			end
+		end
+	})
+	main:AddToggle({
+		Name = "Auto Spam",
+		Flag = "owkdjdiw",
+		Default = false,
+		Callback = function(state)
+			AutoSpam = state
+			if not state then
+				SpamParry = false
+			end
+		end
+	})
+	main:AddToggle({
+		Name = "Show Visualizer",
+		Flag = "xhfwixfjwd",
+		Default = false,
+		Callback = function(state)
+			ShowVisualizer = state
+		end
+	})
+end
+Notifier.new({
+	Title = "Loader Script!",
+	Content = "Thank you for use this script!",
+	Duration = 10,
+	Icon = "rbxassetid://15544034532"
+})
