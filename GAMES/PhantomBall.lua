@@ -429,3 +429,357 @@ local function getCurrentBallPosition(br, snap, targetPos, age)
 	local simPos = simulateAtOffset(br, snap, targetPos, math.clamp(age, 0, 1))
 	return simPos or snap.position
 end
+
+local runtimeLib
+pcall(function()
+	runtimeLib = require(ReplicatedStorage:WaitForChild("rbxts_include"):WaitForChild("RuntimeLib"))
+end)
+
+local moduleCache = {}
+local function findModuleByName(name)
+	if moduleCache[name] ~= nil then
+		return moduleCache[name] or nil
+	end
+	for _, desc in ipairs(tsFolder:GetDescendants()) do
+		if desc:IsA("ModuleScript") and desc.Name == name then
+			moduleCache[name] = desc
+			return desc
+		end
+	end
+	moduleCache[name] = false
+	return nil
+end
+
+local function requireByName(name, exportKey)
+	local inst = findModuleByName(name)
+	if not inst then
+		return nil
+	end
+	local ok, mod = pcall(function()
+		if runtimeLib and type(runtimeLib.import) == "function" then
+			return runtimeLib.import(script, inst)
+		end
+		return require(inst)
+	end)
+	if not ok or type(mod) ~= "table" then
+		return nil
+	end
+	if exportKey then
+		return mod[exportKey] or mod
+	end
+	return mod
+end
+
+local CAnimationManager = requireByName("CAnimationManager", "CAnimationManager")
+local BallFeel = requireByName("BallFeel", "BallFeel")
+local GameBall = requireByName("GameBall", "GameBall")
+local GameInfo = requireByName("GameInfo", "GameInfo")
+local Parried = false
+local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
+
+local state = {
+	Owner = player,
+	PendingPredictUntil = nil,
+	PendingPredictRange = nil,
+	PendingPressAt = nil,
+	PredictedResetUntil = nil,
+	HeldServerCooldown = nil,
+	HeldServerCooldownAt = nil,
+	seq = math.random(0, 65535),
+	pbq = nil,
+}
+
+local function isOwnerAlive(plr)
+	local char = plr and plr.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	return (hum ~= nil and hum.Health > 0 and hrp ~= nil)
+end
+
+local function getBallSpeed()
+	if BallReplicator and BallReplicator.syncData then
+		return BallReplicator.syncData.Speed or 0
+	end
+	return 0
+end
+
+local function estimateWindow(speed, plr)
+	if not GameBall then
+		return 0.25
+	end
+	local ok, win = pcall(function()
+		local baseSpeed = GameBall:GetBaseSpeed()
+		local maxSpeed = GameBall:GetMaxSpeed()
+		local denom = math.max(maxSpeed - baseSpeed, 1e-4)
+		local ratio = math.clamp((speed - baseSpeed) / denom, 0, 1)
+		local w = ratio * -0.65 + 0.85
+		if GameBall:IsInClash(plr) then
+			w = GameBall:ApplyClashPressure(math.max(w, GameBall:GetClashMinWindow(speed)), plr)
+		end
+		return w
+	end)
+	return ok and win or 0.25
+end
+
+local function getBallDistance(plr)
+	local char = plr and plr.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return 10000
+	end
+	local ballModel = GameInfo and GameInfo.BallModel
+	if ballModel and typeof(ballModel) == "Instance" and ballModel:IsA("BasePart") then
+		return (ballModel.Position - hrp.Position).Magnitude
+	end
+	local gameBallPart = Workspace:FindFirstChild("GameBall")
+	if gameBallPart and gameBallPart:IsA("BasePart") then
+		return (gameBallPart.Position - hrp.Position).Magnitude
+	end
+	return 10000
+end
+
+local function emitLocalBlockFeedback(predicted, now)
+	local range = syncParryRadius()
+	local v126 = not predicted
+	local v127 = v126
+	if v127 then
+		local speed = getBallSpeed()
+		local win = estimateWindow(speed, state.Owner)
+		local distDiff = getBallDistance(state.Owner) - range
+		if distDiff > 0 then
+			v127 = (speed <= 0.0001) or (distDiff / speed > win * 0.3)
+		else
+			v127 = false
+		end
+	end
+
+	local v131 = 0
+	if state.PendingPredictUntil ~= nil then
+		v131 = math.max(state.PendingPredictUntil - now, 0)
+	end
+
+	pcall(function()
+		if BindableEvent and type(BindableEvent.Fire) == "function" then
+			BindableEvent:Fire(v127, v126, v131)
+		end
+	end)
+end
+
+local function deflect()
+	local now = os.clock()
+
+	if not isOwnerAlive(state.Owner) then
+		return
+	end
+	local range = syncParryRadius()
+	local predicted = false
+
+	if BallFeel and type(BallFeel.TryPredictParry) == "function" then
+		local okPred, resPred = pcall(function()
+			return BallFeel.TryPredictParry(range)
+		end)
+		if okPred and resPred then
+			predicted = true
+			local ping2 = state.Owner:GetNetworkPing() * 2
+			state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
+			state.PendingPredictUntil = nil
+		else
+			state.PendingPredictUntil = now + estimateWindow(getBallSpeed(), state.Owner)
+			state.PendingPredictRange = range
+			state.PendingPressAt = now
+		end
+	end
+	emitLocalBlockFeedback(predicted, now)
+	local blockRemote = getBlock()
+	if blockRemote then
+		blockRemote:FireServer(makeArgs())
+	end
+end
+
+local function onClientTick()
+	local now = os.clock()
+
+	local held = state.HeldServerCooldown
+	if held ~= nil and now >= (state.PredictedResetUntil or 0) then
+		state.HeldServerCooldown = nil
+		state.HeldServerCooldownAt = nil
+	end
+
+	local pendingUntil = state.PendingPredictUntil
+	if pendingUntil ~= nil then
+		if pendingUntil <= now or not isOwnerAlive(state.Owner) then
+			state.PendingPredictUntil = nil
+		elseif BallFeel and type(BallFeel.TryPredictParry) == "function" then
+			local okPred, resPred = pcall(function()
+				return BallFeel.TryPredictParry(state.PendingPredictRange)
+			end)
+			if okPred and resPred then
+				state.PendingPredictUntil = nil
+				state.HeldServerCooldown = estimateWindow(getBallSpeed(), state.Owner)
+				state.HeldServerCooldownAt = state.PendingPressAt or now
+				local ping2 = state.Owner:GetNetworkPing() * 2
+				state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
+			end
+		end
+	end
+end
+
+local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTime)
+	if not br or not snap or typeof(snap.position) ~= "Vector3" then
+		return false
+	end
+	if Config.OnlyWhenTargeted and Workspace:GetAttribute("GameBallTarget") ~= player.UserId then
+		return false
+	end
+
+	local currentPos = getRootPosition(player)
+	if not currentPos then
+		return false
+	end
+
+	local deflectRange = syncParryRadius()
+	local speed = (type(snap.speed) == "number" and snap.speed > 0 and snap.speed) or getBallSpeed()
+
+	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
+	local triggerRadius = math.min(deflectRange + stepPad, deflectRange)
+
+	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, age)
+	if typeof(currentBallPos) ~= "Vector3" then
+		return false
+	end
+
+	if (currentBallPos - currentPos).Magnitude <= triggerRadius then
+		return true
+	end
+
+	local nextPos = simulateAtOffset(br, snap, targetPos, age + deltaTime)
+	if typeof(nextPos) == "Vector3" then
+		return (nextPos - currentPos).Magnitude <= triggerRadius
+	end
+
+	return false
+end
+
+local segmentPool = {}
+local function renderCurve(points, activeColor)
+	local colorToUse = activeColor or Config.RayColor
+	local segs = math.max(0, #points - 1)
+	for i = 1, math.max(segs, #segmentPool) do
+		local part = segmentPool[i]
+		if i <= segs then
+			if not part then
+				part = Instance.new("Part")
+				part.Name = "BallCurveSegment_" .. i
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanTouch = false
+				part.CanQuery = false
+				part.CastShadow = false
+				part.Material = Enum.Material.Neon
+				segmentPool[i] = part
+			end
+			part.Color = colorToUse
+			part.Transparency = Config.RayTransparency
+
+			local a, b = points[i], points[i + 1]
+			local dist = (b - a).Magnitude
+			if dist >= 0.04 then
+				if part.Parent ~= Workspace then
+					part.Parent = Workspace
+				end
+				part.Size = Vector3.new(Config.Thickness, Config.Thickness, dist)
+				part.CFrame = CFrame.lookAt((a + b) * 0.5, b)
+			else
+				part.Parent = nil
+			end
+		elseif part then
+			part.Parent = nil
+		end
+	end
+end
+
+local function getData()
+	return (type(BallReplicator) == "table") and BallReplicator.syncData or nil
+end
+
+local function isInClash(targetPlayer, ballPart)
+	if not targetPlayer then
+		return false
+	end
+
+	local lastParryAt = Workspace:GetAttribute("LastParryAt")
+	if type(lastParryAt) ~= "number" then
+		return false
+	end
+
+	local lastParryBy = Workspace:GetAttribute("LastParryBy")
+	local lastParryTarget = Workspace:GetAttribute("LastParryTarget")
+	local elapsed = Workspace:GetServerTimeNow() - lastParryAt
+
+	if elapsed > 1 and (elapsed > 2.5 or Workspace:GetAttribute("GameBallTarget") ~= lastParryTarget) then
+		return false
+	end
+
+	local otherId
+	if lastParryBy == targetPlayer.UserId then
+		otherId = lastParryTarget
+	elseif lastParryTarget == targetPlayer.UserId then
+		otherId = lastParryBy
+	else
+		return false
+	end
+
+	local otherEntity = nil
+	if type(otherId) == "number" then
+		otherEntity = Players:GetPlayerByUserId(otherId) or (PracticeBot and PracticeBot.Find(otherId))
+	end
+
+	local myChar = targetPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+	local otherChar = otherEntity and otherEntity.Character
+	local otherRoot = otherChar and otherChar:FindFirstChild("HumanoidRootPart")
+
+	if not (myRoot and otherRoot and otherEntity ~= targetPlayer) then
+		return false
+	end
+
+	if not (Workspace:GetAttribute("GameBallTarget") == player.UserId or Workspace:GetAttribute("GameBallTarget") == lastParryTarget) then
+		return false
+	end
+
+	local playerPos = myRoot.Position
+	local targetPos = otherRoot.Position
+
+	local sync = getData()
+	if not sync or type(sync.Speed) ~= "number" or sync.Speed < 10 then
+		return false
+	end
+	local ballPos = (type(BallReplicator) == "table" and BallReplicator.history and #BallReplicator.history > 0 and typeof(BallReplicator.history[#BallReplicator.history].position) == "Vector3" and BallReplicator.history[#BallReplicator.history].position)
+	if not ballPos then
+		return false
+	end
+	local speed = math.clamp(sync.Speed, 0, 600)
+	local radius = syncParryRadius()
+	local ratio = speed / 600
+	local spamDist = radius + (math.max(radius, 34) - radius) * ratio
+
+	if (ballPos - playerPos).Magnitude > spamDist or (playerPos - targetPos).Magnitude > spamDist then
+		return false
+	end
+
+	return (ballPos - targetPos).Magnitude <= (playerPos - targetPos).Magnitude or (playerPos - targetPos).Magnitude <= 4
+end
+
+function createVisualizer()
+	visual = Instance.new("Part", Workspace)
+	visual.Name = "visualizer"
+	visual.Material = "ForceField"
+	visual.Transparency = 0
+	visual.Size = Vector3.new(7.5, 7.5, 7.5)
+	visual.CanCollide = false
+	visual.Anchored = true
+	visual.Shape = "Ball"
+	visual.CastShadow = true
+	visual.Color = Color3.fromRGB(0, 255, 0)
+end
