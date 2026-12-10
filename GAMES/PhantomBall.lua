@@ -167,6 +167,35 @@ local ShowVisualizer = false
 local visual
 local CPS = 1 / 30
 local lastAutoParryAt = 0
+local Stats = game:GetService("Stats")
+
+local function getDataPingSeconds(maxLead)
+	local ok, val = pcall(function()
+		local net = Stats:FindFirstChild("Network")
+		local item = net and net:FindFirstChild("ServerStatsItem") and net.ServerStatsItem:FindFirstChild("Data Ping")
+		return item and item:GetValue()
+	end)
+	if not ok or type(val) ~= "number" or val < 0 or val ~= val then
+		return 0
+	end
+	return math.clamp(val / 1000, 0, maxLead or 0.25)
+end
+
+function Config:SimulateFrom(snap, serverNow, maxLead)
+	if not snap or typeof(snap.Position) ~= "Vector3" or typeof(snap.Velocity) ~= "Vector3" then
+		return nil
+	end
+
+	if type(snap.ReceivedAt) == "number" and (os.clock() - snap.ReceivedAt) > 0.6 then
+		return nil
+	end
+
+	local now = serverNow or workspace:GetServerTimeNow()
+	local baseDt = math.clamp(now - (snap.Time or now), 0, 0.25)
+	local pingLead = getDataPingSeconds(maxLead or 0.25)
+
+	return snap.Position + snap.Velocity * (baseDt + pingLead)
+end
 
 local function refreshBall()
 	if not ball or not ball.Parent then
