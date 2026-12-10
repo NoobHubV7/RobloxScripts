@@ -120,6 +120,16 @@ repeat
 	end
 until type(PracticeBot) == "table"
 
+local TrainingShared
+repeat
+	local ok, mod = pcall(require, ReplicatedStorage.Training.TrainingShared)
+	if ok and type(mod) == "table" and type(mod.InZone) == "function" then
+		TrainingShared = mod
+	else
+		task.wait()
+	end
+until type(TrainingShared) == "table"
+
 local BASE_SPEED = 16
 
 local function getClashMinWindow(speed)
@@ -160,7 +170,7 @@ end
 
 local targetRemote = getBlock()
 local enabled = false
-local Parried = false
+local Parried, Parried2 = false, false
 local SpamParry = false
 local AutoSpam = false
 local ShowVisualizer = false
@@ -202,6 +212,13 @@ local function refreshBall()
 		ball = Workspace:FindFirstChild("GameBall")
 	end
 	return (ball and ball:IsA("BasePart")) and ball or nil
+end
+
+function Config:InZone(areaOrModel, pos)
+	if typeof(pos) ~= "Vector3" then return false end
+	local area = type(areaOrModel) == "table" and areaOrModel
+		or (typeof(areaOrModel) == "Instance" and areaOrModel.Parent and TrainingShared and TrainingShared.BuildArea(areaOrModel))
+	return area and area.Zone and area.Zone.Parent and TrainingShared.InZone(area, pos) == true or false
 end
 
 local function getRootPosition(plr)
@@ -845,6 +862,22 @@ task.spawn(function()
 			visual.Color = visual.Color:Lerp(Color3.fromRGB(255, 255, 255), 0.4)
 		end
 	end)
+end)
+
+task.spawn(function()
+  RunService.PostSimulation:Connect(function()
+    if not enabled then return end
+    local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+    if hrp and Config:InZone(snapshot.Area, hrp.Position) then
+      if snapshot.GoalUserId ~= player.UserId then Parried2 = false end
+      if snapshot.GoalUserId == player.UserId then
+        local predictionPos = Config:SimulateFrom(snapshot, nil, nil)
+        if not Parried2 and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
+          Parried2 = true; game.ReplicatedStorage.Training.Remotes.Block:FireServer(workspace.CurrentCamera.Position, workspace.CurrentCamera.LookVector)
+        end
+      end
+    end
+  end)
 end)
 
 task.wait(1.5)
