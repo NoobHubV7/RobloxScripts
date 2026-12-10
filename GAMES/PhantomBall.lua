@@ -167,7 +167,6 @@ local ShowVisualizer = false
 local visual
 local CPS = 1 / 30
 local lastAutoParryAt = 0
-local mode = "Latency"
 
 local function refreshBall()
 	if not ball or not ball.Parent then
@@ -478,45 +477,33 @@ local function emitLocalBlockFeedback(predicted, now)
 end
 
 local function deflect()
-	if mode ~= "Instant" and mode ~= "Latency" then
-		return
-	end
-
 	local now = os.clock()
 
 	if not isOwnerAlive(state.Owner) then
 		return
 	end
-	if mode == "Instant" then
-		local range = syncParryRadius()
-		local predicted = false
+	local range = syncParryRadius()
+	local predicted = false
 
-		if BallFeel and type(BallFeel.TryPredictParry) == "function" then
-			local okPred, resPred = pcall(function()
-				return BallFeel.TryPredictParry(range)
-			end)
-			if okPred and resPred then
-				predicted = true
-				local ping2 = state.Owner:GetNetworkPing() * 2
-				state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
-				state.PendingPredictUntil = nil
-			else
-				state.PendingPredictUntil = now + estimateWindow(getBallSpeed(), state.Owner)
-				state.PendingPredictRange = range
-				state.PendingPressAt = now
-			end
+	if BallFeel and type(BallFeel.TryPredictParry) == "function" then
+		local okPred, resPred = pcall(function()
+			return BallFeel.TryPredictParry(range)
+		end)
+		if okPred and resPred then
+			predicted = true
+			local ping2 = state.Owner:GetNetworkPing() * 2
+			state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
+			state.PendingPredictUntil = nil
+		else
+			state.PendingPredictUntil = now + estimateWindow(getBallSpeed(), state.Owner)
+			state.PendingPredictRange = range
+			state.PendingPressAt = now
 		end
-
-		emitLocalBlockFeedback(predicted, now)
 	end
-    getBlock():FireServer(makeArgs())
+	emitLocalBlockFeedback(predicted, now); getBlock():FireServer(makeArgs())
 end
 
 local function onClientTick()
-	if mode ~= "Instant" then
-		return
-	end
-
 	local now = os.clock()
 
 	local held = state.HeldServerCooldown
@@ -746,14 +733,7 @@ end)
 
 RunService.PreSimulation:Connect(function()
 	syncParryRadius()
-	local history = (type(BallReplicator) == "table") and BallReplicator.history
-	local snap = history and history[#history]
-	local snapLatency = getSnapLatencySec(snap)
-	if mode == "Latency" then
-		Config.HorizonSec = (Config.BaseHorizonSec + 0.06) + snapLatency
-	elseif mode == "Instant" then
-		if Config.HorizonSec > 0.135 then Config.HorizonSec = Config.BaseHorizonSec end
-	end
+	Config.HorizonSec = Config.BaseHorizonSec
 end)
 
 RunService.Heartbeat:Connect(function(dt)
