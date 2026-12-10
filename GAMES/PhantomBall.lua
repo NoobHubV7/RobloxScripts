@@ -218,7 +218,7 @@ end
 
 local targetRemote = getBlock()
 local enabled = false
-local Parried = false
+local Parried, Parried2 = false, false
 local SpamParry = false
 local AutoSpam = false
 local ShowVisualizer = false
@@ -474,7 +474,6 @@ local CAnimationManager = requireByName("CAnimationManager", "CAnimationManager"
 local BallFeel = requireByName("BallFeel", "BallFeel")
 local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
-local Parried = false
 local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
 
 local state = {
@@ -797,6 +796,9 @@ ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, 
 		if entry.Snapshot and serverTime <= entry.Snapshot.Time then
 			return
 		end
+		if goalUserId ~= player.UserId then
+			Parried2 = false
+		end
 		entry.Snapshot = {
 			Position = pos,
 			Velocity = vel,
@@ -946,13 +948,9 @@ RunService.PostSimulation:Connect(function()
 		return
 	end
 
-	if lastParriedSnapTime == snap.Time then
-		return
-	end
-
-	local predictionPos = Config:SimulateFrom(snap, nil, nil)
-	if typeof(predictionPos) == "Vector3" and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
-		lastParriedSnapTime = snap.Time
+	local predictionPos = Config:SimulateFrom(snap, nil, 0.5)
+	if not Parried2 and typeof(predictionPos) == "Vector3" and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
+		Parried2 = true
 		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
 	end
 end)
