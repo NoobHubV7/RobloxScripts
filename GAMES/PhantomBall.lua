@@ -446,10 +446,6 @@ local function getBallDistance(plr)
 end
 
 local function emitLocalBlockFeedback(predicted, now)
-	if not (BindableManager and type(BindableManager.GetEvent) == "function") then
-		return
-	end
-
 	local range = syncParryRadius()
 	local v126 = not predicted
 	local v127 = v126
@@ -740,6 +736,12 @@ RunService.Heartbeat:Connect(function(dt)
 	onClientTick()
 	if visual and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
 		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
+		local deflectRange = syncParryRadius()
+    	local speed = getBallSpeed()
+	    local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
+	    local activeRadius = deflectRange + stepPad
+	    local diam = activeRadius * 2
+		visual.Size = visual.Size:Lerp(Vector3.new(diam, diam, diam), 0.4)
 	end
 
 	if not Config.RayEnabled or type(BallReplicator) ~= "table" or not BallReplicator.hasState then
@@ -825,15 +827,6 @@ do
 		Type = "Single"
 	})
 	local main = combat:DrawSection({ Name = "Combat" })
-	main:AddDropdown({
-		Name = "Parry Latency",
-		Default = "Latency",
-		Flag = "jdjskfjej",
-		Values = {"Latency","Instant"},
-		Callback = function(value)
-			mode = value
-		end
-	})
 	main:AddSlider({
 		Name = "Clicks Per Second",
 		Min = 1,
