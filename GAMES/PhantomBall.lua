@@ -932,7 +932,7 @@ RunService.PreRender:Connect(function()
 	if not visual then
 		return
 	end
-	if SpamParry then
+	if isInClash(player, refreshBall()) then
 		visual.Color = visual.Color:Lerp(Color3.fromRGB(0, 0, 0), 0.4)
 	else
 		visual.Color = visual.Color:Lerp(Color3.fromRGB(255, 255, 255), 0.4)
