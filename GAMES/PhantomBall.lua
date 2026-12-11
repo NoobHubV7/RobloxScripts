@@ -208,7 +208,17 @@ local function getClashElapsed(targetPlayer, isInClashFn)
 	return math.max(Workspace:GetServerTimeNow() - startedAt, 0)
 end
 
+local function isDeflectAbility(v)
+	return type(v) == "table"
+		and rawget(v, "Owner") == player
+		and type(rawget(v, "Cooldown")) == "number"
+		and tostring(getmetatable(v)) == "DeflectAbility"
+end
+
 local function findDeflectAbility()
+	if cachedDeflectAbility and isDeflectAbility(cachedDeflectAbility) then
+		return cachedDeflectAbility
+	end
 	if type(getgc) ~= "function" then
 		return nil
 	end
@@ -217,16 +227,22 @@ local function findDeflectAbility()
 		return nil
 	end
 	for _, v in ipairs(gc) do
-		if type(v) == "table"
-			and rawget(v, "Owner") == player
-			and type(rawget(v, "Cooldown")) == "number"
-			and tostring(getmetatable(v)) == "DeflectAbility" then
+		if isDeflectAbility(v) then
+			cachedDeflectAbility = v
 			return v
 		end
 	end
 	return nil
 end
-local ability = findDeflectAbility()
+
+local function canBlockNow()
+	local ab = findDeflectAbility()
+	if not ab then
+		return true
+	end
+	local ok, avail = pcall(ab.IsAvailable, ab, true)
+	return not ok or avail == true
+end
 
 local function applyClashPressure(window, targetPlayer, isInClashFn)
 	local elapsed = getClashElapsed(targetPlayer, isInClashFn)
@@ -920,14 +936,14 @@ RunService.Heartbeat:Connect(function(dt)
 	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
+	if enabled and ready and not Parried and not SpamParry and canBlockNow() then
 		Parried = true
 		deflect()
 	end
 end)
 
 function doParry(time)
-	if ability:IsAvailable(true) then return end
+	if not (canBlockNow()) then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
