@@ -306,6 +306,13 @@ local function refreshBall()
 	return (ball and ball:IsA("BasePart")) and ball or nil
 end
 
+local function IsBlock()
+	if not ability then ability = findDeflectAbility() end
+	if ability then
+		return ability:IsAvailable(true)
+	end
+end
+
 function Config:InZone(areaOrModel, pos)
 	if typeof(pos) ~= "Vector3" then
 		return false
@@ -941,14 +948,14 @@ RunService.Heartbeat:Connect(function(dt)
 	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
+	if enabled and ready and not Parried and not SpamParry and IsBlock() then
 		Parried = true
 		deflect()
 	end
 end)
 
 function doParry(time)
-	if not (ability:IsAvailable(true)) then return end
+	if IsBlock() then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
