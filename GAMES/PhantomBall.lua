@@ -41,7 +41,7 @@ local lastDeflectCallAt = -math.huge
 local trainingRemotes = ReplicatedStorage.Training.Remotes
 local ballStateRemote = trainingRemotes.BallState
 local eventRemote = trainingRemotes.Event
-local Ownership, state = false, false
+local Ownership, active = false, false
 
 local trainingAreas = {}
 local lastParriedSnapTime = nil
@@ -791,10 +791,10 @@ Workspace:GetAttributeChangedSignal("GameBallTarget"):Connect(function()
 end)
 
 btn.MouseButton1Click:Connect(function()
-	state = not state
-	Ownership = state
-	SpamParry = state
-	btn.Text = (state and "ON") or "OFF"
+	active = not active
+	Ownership = active
+	SpamParry = active
+	btn.Text = (active and "ON") or "OFF"
 end)
 
 ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, goalUserId, goalTargetId, speed)
