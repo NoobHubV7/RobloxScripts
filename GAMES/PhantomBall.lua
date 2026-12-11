@@ -794,6 +794,7 @@ btn.MouseButton1Click:Connect(function()
 	state = not state
 	Ownership = state
 	SpamParry = state
+	btn.Text = (state and "ON") or "OFF"
 end)
 
 ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, goalUserId, goalTargetId, speed)
@@ -1004,6 +1005,7 @@ do
 			if not state then
 				SpamParry = false
 			end
+			btn.Visible = true
 		end
 	})
 	main:AddToggle({
