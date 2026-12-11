@@ -11,6 +11,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local tsFolder = ReplicatedStorage:WaitForChild("TS")
 local Workspace = game:GetService("Workspace")
 local Stats = game:GetService("Stats")
+local gui = Instance.new("ScreenGui", game.CoreGui)
+local btn = Instance.new("TextButton", gui)
 local Compkiller = loadstring(game:HttpGet("https://raw.githubusercontent.com/NoobHubV7/RobloxScripts/refs/heads/main/library/Compkiller.luau"))()
 
 Compkiller:Loader("rbxassetid://15544034532", 10).yield()
@@ -39,6 +41,7 @@ local lastDeflectCallAt = -math.huge
 local trainingRemotes = ReplicatedStorage.Training.Remotes
 local ballStateRemote = trainingRemotes.BallState
 local eventRemote = trainingRemotes.Event
+local Ownership, state = false, false
 
 local trainingAreas = {}
 local lastParriedSnapTime = nil
@@ -787,6 +790,12 @@ Workspace:GetAttributeChangedSignal("GameBallTarget"):Connect(function()
 	Parried = false
 end)
 
+btn.MouseButton1Click:Connect(function()
+	state = not state
+	Ownership = state
+	SpamParry = state
+end)
+
 ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, goalUserId, goalTargetId, speed)
 	if typeof(areaModel) == "Instance" and typeof(pos) == "Vector3" and typeof(vel) == "Vector3" and type(serverTime) == "number" then
 		local entry = getOrBuildAreaEntry(areaModel)
@@ -910,6 +919,7 @@ RunService.PreSimulation:Connect(doParry)
 RunService.PostSimulation:Connect(doParry)
 
 RunService.PostSimulation:Connect(function()
+	if Ownership then return end
 	if AutoSpam then
 		SpamParry = isInClash(player, refreshBall())
 	else
@@ -1005,6 +1015,17 @@ do
 		end
 	})
 end
+gui.Name = "ManualSpamGui"
+gui.ResetOnSpawn = false
+btn.Name = "ManualSpamBtn"
+btn.Size = UDim2.fromOffset(120, 42)
+btn.Position = UDim2.new(0.8, 0, 0.7, 0)
+btn.Text = "Manual Spam"
+btn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+btn.Active = true
+btn.Draggable = true
+btn.Visible = false
 Notifier.new({
 	Title = "Loader Script!",
 	Content = "Thank you for use this script!",
