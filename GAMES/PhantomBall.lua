@@ -45,6 +45,7 @@ local Ownership, active = false, false
 
 local trainingAreas = {}
 local lastParriedSnapTime = nil
+local cachedDeflectAbility
 
 local Config = {
 	RayEnabled = true,
@@ -206,6 +207,47 @@ local function getClashElapsed(targetPlayer, isInClashFn)
 	end
 	return math.max(Workspace:GetServerTimeNow() - startedAt, 0)
 end
+
+local function isDeflectAbility(tbl)
+	return type(tbl) == "table"
+		and rawget(tbl, "Owner") == lp
+		and type(rawget(tbl, "Cooldown")) == "number"
+		and type(rawget(tbl, "IsAvailable")) == "function"
+		and type(rawget(tbl, "GetBlockCooldown")) == "function"
+end
+
+local function findDeflectAbility()
+	if cachedDeflectAbility and isDeflectAbility(cachedDeflectAbility) then
+		return cachedDeflectAbility
+	end
+
+	if type(getgc) == "function" then
+		local ok, gc = pcall(getgc, true)
+		if ok and type(gc) == "table" then
+			for _, item in ipairs(gc) do
+				if isDeflectAbility(item) then
+					cachedDeflectAbility = item
+					return item
+				end
+			end
+		end
+	end
+
+	if type(debug) == "table" and type(debug.getregistry) == "function" then
+		local ok, reg = pcall(debug.getregistry)
+		if ok and type(reg) == "table" then
+			for _, item in pairs(reg) do
+				if isDeflectAbility(item) then
+					cachedDeflectAbility = item
+					return item
+				end
+			end
+		end
+	end
+
+	return nil
+end
+local ability = findDeflectAbility()
 
 local function applyClashPressure(window, targetPlayer, isInClashFn)
 	local elapsed = getClashElapsed(targetPlayer, isInClashFn)
@@ -899,13 +941,14 @@ RunService.Heartbeat:Connect(function(dt)
 	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried and not SpamParry then
+	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
 		Parried = true
 		deflect()
 	end
 end)
 
 function doParry(time)
+	if not (ability:IsAvailable(true)) then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
