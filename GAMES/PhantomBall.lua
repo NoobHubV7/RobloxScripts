@@ -218,7 +218,7 @@ local function findDeflectAbility()
 	end
 	for _, v in ipairs(gc) do
 		if type(v) == "table"
-			and rawget(v, "Owner") == lp
+			and rawget(v, "Owner") == player
 			and type(rawget(v, "Cooldown")) == "number"
 			and tostring(getmetatable(v)) == "DeflectAbility" then
 			return v
