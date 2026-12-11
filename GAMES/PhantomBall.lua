@@ -46,6 +46,7 @@ local Ownership, active = false, false
 local trainingAreas = {}
 local lastParriedSnapTime = nil
 local cachedDeflectAbility
+local ability
 
 local Config = {
 	RayEnabled = true,
@@ -233,15 +234,6 @@ local function findDeflectAbility()
 		end
 	end
 	return nil
-end
-
-local function canBlockNow()
-	local ab = findDeflectAbility()
-	if not ab then
-		return true
-	end
-	local ok, avail = pcall(ab.IsAvailable, ab, true)
-	return not ok or avail == true
 end
 
 local function applyClashPressure(window, targetPlayer, isInClashFn)
@@ -888,6 +880,7 @@ end)
 RunService.PreSimulation:Connect(function()
 	syncParryRadius()
 	Config.HorizonSec = Config.BaseHorizonSec
+	if not ability then ability = findDeflectAbility() end
 end)
 
 RunService.Heartbeat:Connect(function(dt)
@@ -936,14 +929,14 @@ RunService.Heartbeat:Connect(function(dt)
 	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried and not SpamParry and canBlockNow() then
+	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
 		Parried = true
 		deflect()
 	end
 end)
 
 function doParry(time)
-	if not (canBlockNow()) then return end
+	if not (ability:IsAvailable(true)) then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
