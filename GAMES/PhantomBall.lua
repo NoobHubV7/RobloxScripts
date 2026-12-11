@@ -847,11 +847,9 @@ RunService.Heartbeat:Connect(function(dt)
 	onClientTick()
 	if visual and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
 		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
-		local deflectRange = syncParryRadius()
-		local speed = getBallSpeed()
-		local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
-		local activeRadius = deflectRange + stepPad
-		local diam = activeRadius * 2
+		local hrp = player.Character.HumanoidRootPart
+	    local leadSec = ((dt or 0) + getDataPingSeconds(0.5))
+	    local diam = (getBallSpeed() * leadSec) * 2
 		visual.Size = visual.Size:Lerp(Vector3.new(diam, diam, diam), 0.4)
 	end
 
