@@ -148,11 +148,58 @@ local directionGetters = {
 	getDown,
 	getDiagonal,
 }
-local dirIndex = 0
+local curvePhase = 0
+
+local function findAimTargetPos(originPos)
+	local bestPos = nil
+	local bestDist = math.huge
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player then
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hum and hum.Health > 0 and hrp and hrp:IsA("BasePart") then
+				local d = (hrp.Position - originPos).Magnitude
+				if d < bestDist then
+					bestDist = d
+					bestPos = hrp.Position + Vector3.new(0, 1.2, 0)
+				end
+			end
+		end
+	end
+
+	return bestPos
+end
 
 local function getRandom()
-	dirIndex = (dirIndex % #directionGetters) + 1
-	return directionGetters[dirIndex]()
+	local cf = getBaseCFrame()
+	local originPos = cf.Position
+	local targetPos = findAimTargetPos(originPos)
+
+	-- 1. Hướng gốc: nhắm tới người chơi gần nhất nếu có, không thì dùng hướng nhìn/nhân vật
+	local baseDir
+	if targetPos and (targetPos - originPos).Magnitude > 1e-3 then
+		baseDir = normalizeDir((targetPos - originPos).Unit, normalizeDir(cf.LookVector))
+	else
+		baseDir = normalizeDir(cf.LookVector)
+	end
+
+	-- 2. Tăng nhịp xoáy mỗi lần gọi và kết hợp thời gian để đổi góc mượt
+	curvePhase += 1
+	local wave = math.sin(curvePhase * 1.15 + os.clock() * 2.4)
+	local yawDeg = wave * 28 + math.random(-8, 8) -- bẻ lệch trái/phải khoảng ~36 độ
+	local pitchDeg = math.cos(curvePhase * 0.85) * 8 + math.random(-3, 3) -- nâng/hạ góc nhẹ
+
+	local yawRot = CFrame.Angles(0, math.rad(yawDeg), 0)
+	local pitchRot = CFrame.Angles(math.rad(pitchDeg), 0, 0)
+	local angledDir = normalizeDir((yawRot * pitchRot) * baseDir, baseDir)
+
+	-- 3. Tạo độ xoáy quanh trục đường bay bằng CFrame.fromAxisAngle
+	local spinAngle = math.rad(wave * 22)
+	local finalDir = normalizeDir(CFrame.fromAxisAngle(angledDir, spinAngle) * angledDir, angledDir)
+
+	return finalDir
 end
 
 local function makeArgs(look)
