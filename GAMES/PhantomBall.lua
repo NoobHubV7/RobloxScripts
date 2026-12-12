@@ -139,34 +139,51 @@ local function getDiagonal()
 	return normalizeDir(CFrame.Angles(0, angle, 0) * front)
 end
 
--- 7. Gọi ngẫu nhiên một trong các hàm hướng ở trên
-local directionGetters = {
+local curveStep = 0
+local lastYawSign = 1
+local streakCount = 0
+
+local curveBases = {
+	getFront,
+	getBack,
+	getDown,
 	getLeft,
 	getRight,
-	getBack,
-	getFront,
-	getDown,
 	getDiagonal,
 }
-local curvePhase = 0
 
 local function getRandom()
 	local cf = getBaseCFrame()
-	local baseDir = normalizeDir(cf.LookVector)
+	local baseFn = curveBases[math.random(1, #curveBases)]
+	local baseDir = normalizeDir(baseFn(), normalizeDir(cf.LookVector))
 
-	curvePhase += 1
-	local wave = math.sin(curvePhase * 1.15 + os.clock() * 2.4)
-	local yawDeg = wave * 35 + math.random(-10, 10)
-	local pitchDeg = math.cos(curvePhase * 0.85) * 10 + math.random(-4, 4)
+	curveStep += 1
 
-	local yawRot = CFrame.Angles(0, math.rad(yawDeg), 0)
-	local pitchRot = CFrame.Angles(math.rad(pitchDeg), 0, 0)
-	local angledDir = normalizeDir((yawRot * pitchRot) * baseDir, baseDir)
+	-- Đổi chiều trái/phải không đều nhịp để tránh dễ đoán
+	if streakCount >= math.random(1, 3) or math.random() < 0.35 then
+		lastYawSign = -lastYawSign
+		streakCount = 1
+	else
+		streakCount += 1
+	end
 
-	local spinAngle = math.rad(wave * 25)
-	return normalizeDir(CFrame.fromAxisAngle(angledDir, spinAngle) * angledDir, angledDir)
+	-- Tạo độ bẻ cong đa nhịp quanh hướng gốc (Front / Back / Down / Left / Right / Diagonal)
+	local t = os.clock()
+	local waveA = math.abs(math.sin(curveStep * 1.37 + t * 2.1))
+	local waveB = math.sin(curveStep * 2.71 - t * 3.4) * 0.35
+
+	local yawMag = math.clamp((0.35 + waveA * 0.65 + waveB) * math.random(22, 48), 10, 55)
+	local yawDeg = yawMag * lastYawSign
+	local pitchDeg = math.sin(curveStep * 0.93 + t * 1.7) * math.random(5, 14)
+	local rollDeg = math.cos(curveStep * 1.61 + t * 2.9) * math.random(-25, 25)
+
+	local rot = CFrame.Angles(math.rad(pitchDeg), math.rad(yawDeg), math.rad(rollDeg))
+	local curvedDir = normalizeDir(rot * baseDir, baseDir)
+
+	-- Xoáy nhẹ quanh trục đường bay để tạo cảm giác curve vặn
+	local twist = math.rad(math.sin(curveStep * 2.13) * 20)
+	return normalizeDir(CFrame.fromAxisAngle(curvedDir, twist) * curvedDir, curvedDir)
 end
-
 local function makeArgs(look)
 	local b = buffer.create(35)
 	buffer.writeu8(b, 0, 1)
