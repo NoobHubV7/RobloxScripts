@@ -1008,7 +1008,7 @@ function doParry(time)
 	end
 	if SpamParry and (tick() - lastTime) >= (CPS or time) then
 		lastTime = tick()
-		deflect(workspace.CurrentCamera.LookVector)
+		deflect(workspace.CurrentCamera.CFrame.LookVector)
 	end
 end
 
