@@ -639,31 +639,19 @@ local function getBallDistance(plr)
 	return 10000
 end
 
-local function emitLocalBlockFeedback(predicted, now)
-	local range = syncParryRadius()
-	local v126 = not predicted
-	local v127 = v126
-	if v127 then
-		local speed = getBallSpeed()
-		local win = estimateWindow(speed, state.Owner)
-		local distDiff = getBallDistance(state.Owner) - range
-		if distDiff > 0 then
-			v127 = (speed <= 0.0001) or (distDiff / speed > win * 0.3)
-		else
-			v127 = false
-		end
-	end
-
-	local v131 = 0
+local function PredictParry(predicted, now, look)
+	local pendingRemaining = 0
 	if state.PendingPredictUntil ~= nil then
-		v131 = math.max(state.PendingPredictUntil - now, 0)
+		pendingRemaining = math.max(state.PendingPredictUntil - now, 0)
 	end
 
-	pcall(function()
-		if BindableEvent and type(BindableEvent.Fire) == "function" then
-			BindableEvent:Fire(v127, v126, v131)
+	if pendingRemaining > 0 and typeof(look) == "Vector3" and look.Magnitude >= 1e-4
+		and type(BallReplicator) == "table" and type(BallReplicator.PredictDeflect) == "function" and BallReplicator.hasState then
+		local okTarget = type(BallReplicator.IsLocalTarget) ~= "function" or BallReplicator:IsLocalTarget()
+		if okTarget then
+			pcall(BallReplicator.PredictDeflect, BallReplicator, look, math.clamp(pendingRemaining, 0.05, 0.6))
 		end
-	end)
+	end
 end
 
 local function deflect(vector)
@@ -690,7 +678,8 @@ local function deflect(vector)
 			state.PendingPressAt = now
 		end
 	end
-	emitLocalBlockFeedback(predicted, now)
+
+	PredictParry(predicted, now, vector)
 	getBlock():FireServer(makeArgs(vector))
 end
 
