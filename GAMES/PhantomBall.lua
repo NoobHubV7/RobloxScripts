@@ -84,6 +84,20 @@ local function getBlock()
 	end
 end
 
+local function getCharacterLeftLook()
+	local char = player and player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:IsA("BasePart") then
+		local leftDir = -hrp.CFrame.RightVector
+		if leftDir.Magnitude > 1e-4 then
+			return leftDir.Unit
+		end
+	end
+	local cam = Workspace.CurrentCamera
+	local cf = cam and cam.CFrame or CFrame.identity
+	return (-cf.RightVector).Unit
+end
+
 local function makeArgs()
 	local b = buffer.create(35)
 	buffer.writeu8(b, 0, 1)
@@ -91,7 +105,7 @@ local function makeArgs()
 	local cam = Workspace.CurrentCamera
 	local cf = cam and cam.CFrame or CFrame.identity
 	local pos = cf.Position
-	local look = cf.LookVector
+	local look = getCharacterLeftLook()
 
 	buffer.writef32(b, 1, pos.X)
 	buffer.writef32(b, 5, pos.Y)
