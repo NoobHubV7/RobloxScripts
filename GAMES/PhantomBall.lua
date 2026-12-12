@@ -148,7 +148,7 @@ local directionGetters = {
 	getDown,
 	getDiagonal,
 }
-local dirIndex
+local dirIndex = 0
 
 local function getRandom()
 	dirIndex = (dirIndex % #directionGetters) + 1
