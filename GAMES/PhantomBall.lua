@@ -148,10 +148,11 @@ local directionGetters = {
 	getDown,
 	getDiagonal,
 }
+local dirIndex
 
 local function getRandom()
-	local fn = directionGetters[math.random(1, #directionGetters)]
-	return fn()
+	dirIndex = (dirIndex % #directionGetters) + 1
+	return directionGetters[dirIndex]()
 end
 
 local function makeArgs(look)
