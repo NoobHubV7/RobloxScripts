@@ -84,28 +84,83 @@ local function getBlock()
 	end
 end
 
-local function getCharacterLeftLook()
+local function getBaseCFrame()
 	local char = player and player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp:IsA("BasePart") then
-		local leftDir = -hrp.CFrame.RightVector
-		if leftDir.Magnitude > 1e-4 then
-			return leftDir.Unit
-		end
+		return hrp.CFrame
 	end
 	local cam = Workspace.CurrentCamera
-	local cf = cam and cam.CFrame or CFrame.identity
-	return (-cf.RightVector).Unit
+	return (cam and cam.CFrame) or CFrame.identity
 end
 
-local function makeArgs()
+local function normalizeDir(vec, fallback)
+	if typeof(vec) == "Vector3" and vec.Magnitude > 1e-4 then
+		return vec.Unit
+	end
+	return fallback or Vector3.new(0, 0, -1)
+end
+
+-- 1. Bên trái nhân vật
+local function getLeft()
+	local cf = getBaseCFrame()
+	return normalizeDir(-cf.RightVector)
+end
+
+-- 2. Bên phải nhân vật
+local function getRight()
+	local cf = getBaseCFrame()
+	return normalizeDir(cf.RightVector)
+end
+
+-- 3. Phía sau nhân vật
+local function getBack()
+	local cf = getBaseCFrame()
+	return normalizeDir(-cf.LookVector)
+end
+
+-- 4. Phía trước nhân vật
+local function getFront()
+	local cf = getBaseCFrame()
+	return normalizeDir(cf.LookVector)
+end
+
+-- 5. Hướng xuống dưới
+local function getDown()
+	local cf = getBaseCFrame()
+	return normalizeDir(-cf.UpVector)
+end
+
+-- 6. Đường chéo: random 45 độ sang trái hoặc phải quanh trục Y
+local function getDiagonal()
+	local cf = getBaseCFrame()
+	local front = normalizeDir(cf.LookVector)
+	local angle = math.random(0, 1) == 0 and math.rad(45) or math.rad(-45) -- +45 trái, -45 phải
+	return normalizeDir(CFrame.Angles(0, angle, 0) * front)
+end
+
+-- 7. Gọi ngẫu nhiên một trong các hàm hướng ở trên
+local directionGetters = {
+	getLeft,
+	getRight,
+	getBack,
+	getFront,
+	getDown,
+	getDiagonal,
+}
+
+local function getRandom()
+	local fn = directionGetters[math.random(1, #directionGetters)]
+	return fn()
+end
+
+local function makeArgs(look)
 	local b = buffer.create(35)
 	buffer.writeu8(b, 0, 1)
 
 	local cam = Workspace.CurrentCamera
 	local cf = cam and cam.CFrame or CFrame.identity
 	local pos = cf.Position
-	local look = getCharacterLeftLook()
 
 	buffer.writef32(b, 1, pos.X)
 	buffer.writef32(b, 5, pos.Y)
@@ -610,7 +665,7 @@ local function emitLocalBlockFeedback(predicted, now)
 	end)
 end
 
-local function deflect()
+local function deflect(vector)
 	local now = os.clock()
 
 	if not isOwnerAlive(state.Owner) then
@@ -635,10 +690,7 @@ local function deflect()
 		end
 	end
 	emitLocalBlockFeedback(predicted, now)
-	local blockRemote = getBlock()
-	if blockRemote then
-		blockRemote:FireServer(makeArgs())
-	end
+	getBlock():FireServer(makeArgs(vector))
 end
 
 local function onClientTick()
@@ -945,7 +997,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
 		Parried = true
-		deflect()
+		deflect(getRandom())
 	end
 end)
 
@@ -956,7 +1008,7 @@ function doParry(time)
 	end
 	if SpamParry and (tick() - lastTime) >= (CPS or time) then
 		lastTime = tick()
-		deflect()
+		deflect(workspace.CurrentCamera.LookVector)
 	end
 end
 
