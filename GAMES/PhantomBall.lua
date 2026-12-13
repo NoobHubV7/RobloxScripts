@@ -627,10 +627,7 @@ local function isOwnerAlive(plr)
 end
 
 local function getBallSpeed()
-	if BallReplicator and BallReplicator.syncData then
-		return BallReplicator.syncData.Speed or 0
-	end
-	return 0
+	return BallReplicator.syncData.Speed
 end
 
 local function estimateWindow(speed, plr)
