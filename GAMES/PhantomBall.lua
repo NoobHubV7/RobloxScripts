@@ -667,11 +667,13 @@ local function getBallDistance(plr)
 	end
 	return 10000
 end
-function Config.PredictDeflect(self, lookDir, duration)
-	if not self or not self.hasState then
+
+function Config:PredictDeflect(lookDir, duration)
+	if type(BallReplicator) ~= "table" or not BallReplicator.hasState then
 		return nil
 	end
-	if type(self.IsLocalTarget) == "function" and not self:IsLocalTarget() then
+	if type(BallReplicator.IsLocalTarget) == "function" and not BallReplicator:IsLocalTarget() then
+		BallReplicator.predictDeflect = nil
 		return nil
 	end
 	if typeof(lookDir) ~= "Vector3" or lookDir.Magnitude < 0.01 then
@@ -679,26 +681,27 @@ function Config.PredictDeflect(self, lookDir, duration)
 	end
 
 	local ballModel = GameInfo and GameInfo.BallModel
-	if not ballModel or not ballModel:IsA("BasePart") then
+	local origin = (ballModel and ballModel:IsA("BasePart") and ballModel.CFrame.Position)
+		or (typeof(BallReplicator.lastRenderPosition) == "Vector3" and BallReplicator.lastRenderPosition)
+	if typeof(origin) ~= "Vector3" then
 		return nil
 	end
 
-	local origin = ballModel.CFrame.Position
 	local killDist = (GameBall and type(GameBall.GetKillDistance) == "function") and GameBall:GetKillDistance() or 0
 	local maxTravel = nil
 
 	for _, plr in ipairs(Players:GetPlayers()) do
-		local lives = plr:GetAttribute("Lives")
-		if plr == Players.LocalPlayer or (lives ~= nil and lives < 1) then
+		if plr == player then
 			continue
 		end
-
-		local char = plr.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local lives = plr:GetAttribute("Lives")
+		if lives ~= nil and lives < 1 then
+			continue
+		end
+		local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
 		if not hrp then
 			continue
 		end
-
 		local dist = math.max((hrp.Position - origin).Magnitude - killDist, 0)
 		if maxTravel == nil or dist < maxTravel then
 			maxTravel = dist
@@ -706,9 +709,9 @@ function Config.PredictDeflect(self, lookDir, duration)
 	end
 
 	local now = os.clock()
-	local speed = (self.syncData and type(self.syncData.Speed) == "number") and self.syncData.Speed or 0
+	local speed = (BallReplicator.syncData and type(BallReplicator.syncData.Speed) == "number") and BallReplicator.syncData.Speed or 0
 
-	self.predictDeflect = {
+	BallReplicator.predictDeflect = {
 		origin = origin,
 		direction = lookDir.Unit,
 		speed = math.max(speed, 1),
@@ -719,6 +722,10 @@ function Config.PredictDeflect(self, lookDir, duration)
 		travelled = 0,
 		speedFeel = false,
 	}
+
+	if type(BallReplicator.DrawBall) == "function" then
+		BallReplicator:DrawBall(origin)
+	end
 end
 
 local function deflect(vector)
@@ -746,7 +753,7 @@ local function deflect(vector)
 		end
 	end
 
-	Config:PredictDeflect(predicted, now, vector)
+	Config:PredictDeflect(vector, now)
 	getBlock():FireServer(makeArgs(vector))
 end
 
