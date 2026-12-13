@@ -1032,7 +1032,7 @@ RunService.Heartbeat:Connect(function(dt)
 		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
 		local hrp = player.Character.HumanoidRootPart
 	    local leadSec = ((dt or 0) + getDataPingSeconds(0.5))
-	    local diam = (getBallSpeed() * leadSec) * 2
+	    local diam = (getBallSpeed() * 0.15) * 2
 		visual.Size = visual.Size:Lerp(Vector3.new(diam, diam, diam), 0.4)
 	end
 
@@ -1085,7 +1085,7 @@ function doParry(time)
 	end
 	if SpamParry and (tick() - lastTime) >= (CPS or time) then
 		lastTime = tick()
-		getBlock():FireServer(makeArgs(workspace.CurrentCamera.CFrame.LookVector))
+		deflect(workspace.CurrentCamera.CFrame.LookVector)
 	end
 end
 
