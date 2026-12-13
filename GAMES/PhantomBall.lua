@@ -637,9 +637,6 @@ local function getBallSpeed()
 end
 
 local function estimateWindow(speed, plr)
-	if not GameBall then
-		return 0.25
-	end
 	local ok, win = pcall(function()
 		local baseSpeed = GameBall:GetBaseSpeed()
 		local maxSpeed = GameBall:GetMaxSpeed()
@@ -651,7 +648,7 @@ local function estimateWindow(speed, plr)
 		end
 		return w
 	end)
-	return ok and win or 0.25
+	return ok and win
 end
 
 local function getBallDistance(plr)
@@ -853,11 +850,11 @@ local function isInClash(targetPlayer, ballPart)
 
 	local speed = getBallSpeed()
 	local radius = syncParryRadius()
-	local ratio = speed / 600
-	local spamDist = radius + (math.max(radius, 34) - radius) * ratio
+	local ratio = math.clamp((speed - BASE_SPEED) / (600 - BASE_SPEED), 0, 1)
+	local spamDist = radius + (math.max(radius, 35) - radius) * ratio
 
 	local snapLatency = (snap and getSnapLatencySec(snap)) or 0
-	local scanSpan = math.clamp(snapLatency + getDataPingSeconds(0.25), 0, 0.25)
+	local scanSpan = math.clamp(snapLatency + getDataPingSeconds(0.5), 0, 0.25)
 	local rem = scanSpan
 	local stepElapsed = 0
 
