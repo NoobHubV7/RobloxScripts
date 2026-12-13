@@ -708,7 +708,7 @@ local function deflect(vector)
 		end
 	end
 
-	PredictParry(predicted, now, vector)
+	--PredictParry(predicted, now, vector)
 	getBlock():FireServer(makeArgs(vector))
 end
 
