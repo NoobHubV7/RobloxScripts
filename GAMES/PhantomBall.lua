@@ -62,6 +62,7 @@ local Config = {
 	OnlyWhenTargeted = true,
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
+	Step = 1 / 120
 }
 
 local function syncParryRadius()
@@ -775,7 +776,7 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	local prevPos = currentBallPos
 
 	while rem > 1e-5 do
-		local step = (rem < 0.005) and rem or 0.005
+		local step = (rem < Config.Step) and rem
 		rem -= step
 		stepElapsed += step
 
@@ -859,7 +860,7 @@ local function isInClash(targetPlayer, ballPart)
 	local stepElapsed = 0
 
 	while rem >= 0 do
-		local step = (rem > 0) and math.min(rem, 0.005) or 0
+		local step = (rem > 0) and math.min(rem, Config.Step)
 		stepElapsed += step
 
 		local testBallPos = baseBallPos
@@ -1006,10 +1007,11 @@ task.spawn(function()
 	end
 end)
 
-RunService.PreSimulation:Connect(function()
+RunService.PreSimulation:Connect(function(dt)
 	syncParryRadius()
 	Config.HorizonSec = Config.BaseHorizonSec
 	if not ability then ability = findDeflectAbility() end
+    Config.Step = dt * 0.5
 end)
 
 RunService.Heartbeat:Connect(function(dt)
