@@ -849,16 +849,6 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
-	local speed = getBallSpeed()
-	local radius = syncParryRadius()
-	local ratio = math.clamp((speed - BASE_SPEED) / (600 - BASE_SPEED), 0, 1)
-	local spamDist = radius + (math.max(radius, 35) - radius) * ratio
-
-	local snapLatency = (snap and getSnapLatencySec(snap)) or 0
-	local scanSpan = math.clamp(snapLatency + getDataPingSeconds(0.5), 0, 0.25)
-	local rem = scanSpan
-	local stepElapsed = 0
-
 	while rem >= 0 do
 		local step = (rem > 0) and math.min(rem, Config.Step)
 		stepElapsed += step
@@ -875,7 +865,7 @@ local function isInClash(targetPlayer, ballPart)
 		local meDistToTarget = (playerPos - targetPos).Magnitude
 		local ballDistToTarget = (testBallPos - targetPos).Magnitude
 
-		if ballDistToMe <= spamDist and meDistToTarget <= spamDist then
+		if ballDistToMe <= 30 and meDistToTarget <= spamDist then
 			if ballDistToTarget <= meDistToTarget or meDistToTarget <= 4 then
 				return true
 			end
