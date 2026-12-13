@@ -1117,7 +1117,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
 		Parried = true
-		deflect(getRandom())
+		deflect(getCurveDirection())
 	end
 end)
 
