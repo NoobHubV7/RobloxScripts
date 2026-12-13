@@ -830,6 +830,25 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
+	local otherEntity = nil
+	if type(otherId) == "number" then
+		otherEntity = Players:GetPlayerByUserId(otherId) or (PracticeBot and PracticeBot.Find(otherId))
+	end
+
+	local myChar = targetPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+	local otherChar = otherEntity and otherEntity.Character
+	local otherRoot = otherChar and otherChar:FindFirstChild("HumanoidRootPart")
+
+	if not (myRoot and otherRoot and otherEntity ~= targetPlayer) then
+		return false
+	end
+
+	if not (Workspace:GetAttribute("GameBallTarget") == player.UserId or Workspace:GetAttribute("GameBallTarget") == lastParryTarget) then
+		return false
+	end
+
 	local playerPos = myRoot.Position
 	local targetPos = otherRoot.Position
 	local meDistToTarget = (playerPos - targetPos).Magnitude
@@ -841,14 +860,12 @@ local function isInClash(targetPlayer, ballPart)
 	local baseBallPos
 	if snap and typeof(snap.position) == "Vector3" then
 		baseBallPos = getCurrentBallPosition(BallReplicator, snap, targetPos, snapLatency)
-	elseif ballPart and ballPart:IsA("BasePart") then
+	elseif ballPart and typeof(ballPart) == "Instance" and ballPart:IsA("BasePart") then
 		baseBallPos = ballPart.Position
-	else
-		baseBallPos = getCurrentBallPosition(BallReplicator, snap, targetPos, 0)
 	end
 
 	if typeof(baseBallPos) ~= "Vector3" then
-		return meDistToTarget <= spamDist
+		return false
 	end
 
 	local rem = math.max(getDataPingSeconds(0.5), 0)
@@ -859,7 +876,7 @@ local function isInClash(targetPlayer, ballPart)
 		stepElapsed += step
 
 		local testBallPos = baseBallPos
-		if snap and type(BallReplicator) == "table" and stepElapsed > 0 then
+		if snap and typeof(snap.position) == "Vector3" and type(BallReplicator) == "table" and stepElapsed > 0 then
 			local simPos = simulateAtOffset(BallReplicator, snap, targetPos, snapLatency + stepElapsed)
 			if typeof(simPos) == "Vector3" then
 				testBallPos = simPos
@@ -882,7 +899,6 @@ local function isInClash(targetPlayer, ballPart)
 	end
 
 	return false
-
 end
 
 local segmentPool = {}
@@ -1078,7 +1094,7 @@ RunService.PostSimulation:Connect(doParry)
 RunService.PostSimulation:Connect(function()
 	if Ownership then return end
 	if AutoSpam then
-		SpamParry = isInClash(player, refreshBall())
+		SpamParry = isInClash(player, GameInfo.BallModel)
 	else
 		SpamParry = false
 	end
