@@ -627,7 +627,13 @@ local function isOwnerAlive(plr)
 end
 
 local function getBallSpeed()
-	return BallReplicator.syncData.Speed
+	if type(BallReplicator) == "table" then
+		local history = BallReplicator.history
+		local snap = (type(history) == "table" and #history > 0) and history[#history] or nil
+		if snap and type(snap.speed) == "number" and snap.speed > 0 then
+			return snap.speed
+		end
+	end
 end
 
 local function estimateWindow(speed, plr)
