@@ -185,6 +185,33 @@ local function getRandom()
 	local twist = math.rad(math.sin(curveStep * 2.13) * 20)
 	return normalizeDir(CFrame.fromAxisAngle(curvedDir, twist) * curvedDir, curvedDir)
 end
+
+local function getCamera()
+	local cam = Workspace.CurrentCamera
+	local look = cam and cam.CFrame and cam.CFrame.LookVector
+	return normalizeDir(look, normalizeDir(getBaseCFrame().LookVector))
+end
+
+local curveModes = {
+	["Camera"] = getCamera,
+	["Random"] = getRandom,
+	["Front"] = getFront,
+	["Back"] = getBack,
+	["Down"] = getDown,
+	["Left"] = getLeft,
+	["Right"] = getRight,
+	["Diagonal"] = getDiagonal,
+	["Camera"] = getCamera
+}
+
+local selectedCurveMode = "Camera"
+
+local function getCurveDirection()
+	local fn = curveModes[selectedCurveMode]
+	local cf = getBaseCFrame()
+	return normalizeDir(fn(), normalizeDir(cf.LookVector))
+end
+
 local function makeArgs(look)
 	local b = buffer.create(35)
 	buffer.writeu8(b, 0, 1)
@@ -1172,6 +1199,15 @@ do
 		Flag = "dhjwidujd",
 		Callback = function(Value)
 			CPS = 1 / Value
+		end
+	})
+	main:AddDropdown({
+		Name = "Curve Ball",
+		Default = selectedCurveMode,
+		Values = {"Camera", "Random", "Front", "Back", "Down", "Left", "Right", "Diagonal"},
+		Flag = "curve_ball_mode",
+		Callback = function(Value)
+			selectedCurveMode = Value
 		end
 	})
 	main:AddToggle({
