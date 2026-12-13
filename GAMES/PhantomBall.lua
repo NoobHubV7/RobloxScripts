@@ -803,6 +803,24 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	return false
 end
 
+function Config:getSpamDist(targetPlayer)
+	local speed = getBallSpeed()
+	if type(speed) ~= "number" or speed <= 0 or speed ~= speed then
+		speed = BASE_SPEED --[span_3](start_span)[span_3](end_span)
+	end
+
+	local win = estimateWindow(speed, targetPlayer)
+	if type(win) ~= "number" or win <= 0 or win ~= win then
+		win = 0.25
+	end
+
+	local clampedWin = math.clamp(win, 0.08, 0.85)
+	local windowBoost = math.clamp((0.35 - clampedWin) * 25, -3, 8)
+	local speedBoost = math.max(speed - BASE_SPEED, 0) * 0.045
+
+	return math.clamp(12 + speedBoost + windowBoost, 10, 48)
+end
+
 local function isInClash(targetPlayer, ballPart)
 	if not targetPlayer then
 		return false
@@ -867,7 +885,7 @@ local function isInClash(targetPlayer, ballPart)
 	if typeof(baseBallPos) ~= "Vector3" then
 		return false
 	end
-
+    spamDist = Config:getSpamDist(targetPlayer)
 	local rem = math.max(getDataPingSeconds(0.5), 0)
 	local stepElapsed = 0
 
@@ -1154,17 +1172,6 @@ do
 		Flag = "dhjwidujd",
 		Callback = function(Value)
 			CPS = 1 / Value
-		end
-	})
-	main:AddSlider({
-		Name = "Spam Distance",
-		Min = 10,
-		Max = 40,
-		Default = 15,
-		Round = 0,
-		Flag = "dhjwidujd",
-		Callback = function(Value)
-			spamDist = Value
 		end
 	})
 	main:AddToggle({
