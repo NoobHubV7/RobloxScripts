@@ -844,7 +844,7 @@ local function isInClash(targetPlayer, ballPart)
 	elseif ballPart and ballPart:IsA("BasePart") then
 		baseBallPos = ballPart.Position
 	else
-		baseBallPos = getCurrentBallPosition(BallReplicator, {}, targetPos, 0)
+		baseBallPos = getCurrentBallPosition(BallReplicator, snap, targetPos, 0)
 	end
 
 	if typeof(baseBallPos) ~= "Vector3" then
