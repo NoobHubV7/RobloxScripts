@@ -776,7 +776,7 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	local prevPos = currentBallPos
 
 	while rem > 1e-5 do
-		local step = (rem < Config.Step) and rem
+		local step = (rem < Config.Step) and rem or Config.Step
 		rem -= step
 		stepElapsed += step
 
@@ -850,7 +850,7 @@ local function isInClash(targetPlayer, ballPart)
 	end
 
 	while rem >= 0 do
-		local step = (rem > 0) and math.min(rem, Config.Step)
+		local step = (rem > 0) and math.min(rem, Config.Step) or 0
 		stepElapsed += step
 
 		local testBallPos = baseBallPos
