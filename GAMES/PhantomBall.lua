@@ -769,13 +769,13 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 		return true
 	end
 
-	local horizon = math.clamp((deltaTime or 0) + getDataPingSeconds(0.25), 0, MAX_PARRY_HORIZON)
+	local horizon = math.max((deltaTime or 0) + getDataPingSeconds(), 0)
 	local rem = horizon
 	local stepElapsed = 0
 	local prevPos = currentBallPos
 
 	while rem > 1e-5 do
-		local step = math.min(rem, 0.005)
+		local step = (rem < 0.005) and rem or 0.005
 		rem -= step
 		stepElapsed += step
 
