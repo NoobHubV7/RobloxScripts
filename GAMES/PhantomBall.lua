@@ -759,7 +759,8 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
 	local triggerRadius = math.min(deflectRange + stepPad, deflectRange)
 
-	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, age)
+	local baseAge = math.max(age or 0, 0)
+	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, baseAge)
 	if typeof(currentBallPos) ~= "Vector3" then
 		return false
 	end
@@ -768,54 +769,37 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 		return true
 	end
 
-	local nextPos = simulateAtOffset(br, snap, targetPos, age + deltaTime)
-	if typeof(nextPos) == "Vector3" then
-		return (nextPos - currentPos).Magnitude <= triggerRadius
+	local horizon = math.clamp((deltaTime or 0) + getDataPingSeconds(0.25), 0, MAX_PARRY_HORIZON)
+	local rem = horizon
+	local stepElapsed = 0
+	local prevPos = currentBallPos
+
+	while rem > 1e-5 do
+		local step = math.min(rem, 0.005)
+		rem -= step
+		stepElapsed += step
+
+		local nextPos = simulateAtOffset(br, snap, targetPos, baseAge + stepElapsed)
+		if typeof(nextPos) ~= "Vector3" then
+			break
+		end
+
+		local seg = nextPos - prevPos
+		local segLenSq = seg:Dot(seg)
+		local closestPos = nextPos
+		if segLenSq > 1e-8 then
+			local t = math.clamp((currentPos - prevPos):Dot(seg) / segLenSq, 0, 1)
+			closestPos = prevPos + seg * t
+		end
+
+		if (closestPos - currentPos).Magnitude <= triggerRadius then
+			return true
+		end
+
+		prevPos = nextPos
 	end
 
 	return false
-end
-
-local segmentPool = {}
-local function renderCurve(points, activeColor)
-	local colorToUse = activeColor or Config.RayColor
-	local segs = math.max(0, #points - 1)
-	for i = 1, math.max(segs, #segmentPool) do
-		local part = segmentPool[i]
-		if i <= segs then
-			if not part then
-				part = Instance.new("Part")
-				part.Name = "BallCurveSegment_" .. i
-				part.Anchored = true
-				part.CanCollide = false
-				part.CanTouch = false
-				part.CanQuery = false
-				part.CastShadow = false
-				part.Material = Enum.Material.Neon
-				segmentPool[i] = part
-			end
-			part.Color = colorToUse
-			part.Transparency = Config.RayTransparency
-
-			local a, b = points[i], points[i + 1]
-			local dist = (b - a).Magnitude
-			if dist >= 0.04 then
-				if part.Parent ~= Workspace then
-					part.Parent = Workspace
-				end
-				part.Size = Vector3.new(Config.Thickness, Config.Thickness, dist)
-				part.CFrame = CFrame.lookAt((a + b) * 0.5, b)
-			else
-				part.Parent = nil
-			end
-		elseif part then
-			part.Parent = nil
-		end
-	end
-end
-
-local function getData()
-	return (type(BallReplicator) == "table") and BallReplicator.syncData or nil
 end
 
 local function isInClash(targetPlayer, ballPart)
@@ -864,27 +848,104 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
-	local playerPos = myRoot.Position
-	local targetPos = otherRoot.Position
-
 	local sync = getData()
 	if not sync or type(sync.Speed) ~= "number" or sync.Speed < 10 then
 		return false
 	end
-	local ballPos = (type(BallReplicator) == "table" and BallReplicator.history and #BallReplicator.history > 0 and typeof(BallReplicator.history[#BallReplicator.history].position) == "Vector3" and BallReplicator.history[#BallReplicator.history].position)
-	if not ballPos then
+
+	local playerPos = myRoot.Position
+	local targetPos = otherRoot.Position
+
+	local history = (type(BallReplicator) == "table") and BallReplicator.history or nil
+	local snap = history and history[#history]
+	local baseBallPos = (snap and typeof(snap.position) == "Vector3" and snap.position)
+		or (ballPart and ballPart:IsA("BasePart") and ballPart.Position)
+	if not baseBallPos then
 		return false
 	end
+
 	local speed = math.clamp(sync.Speed, 0, 600)
 	local radius = syncParryRadius()
 	local ratio = speed / 600
 	local spamDist = radius + (math.max(radius, 34) - radius) * ratio
 
-	if (ballPos - playerPos).Magnitude > spamDist or (playerPos - targetPos).Magnitude > spamDist then
-		return false
+	-- Quét trạng thái clash theo từng lát 1/200s trong phạm vi độ trễ snapshot/ping
+	local snapLatency = (snap and getSnapLatencySec(snap)) or 0
+	local scanSpan = math.clamp(snapLatency + getDataPingSeconds(0.25), 0, 0.25)
+	local rem = scanSpan
+	local stepElapsed = 0
+
+	while rem >= 0 do
+		local step = (rem > 0) and math.min(rem, 0.005) or 0
+		stepElapsed += step
+
+		local testBallPos = baseBallPos
+		if snap and type(BallReplicator) == "table" and stepElapsed > 0 then
+			local simPos = simulateAtOffset(BallReplicator, snap, targetPos, snapLatency + stepElapsed)
+			if typeof(simPos) == "Vector3" then
+				testBallPos = simPos
+			end
+		end
+
+		local ballDistToMe = (testBallPos - playerPos).Magnitude
+		local meDistToTarget = (playerPos - targetPos).Magnitude
+		local ballDistToTarget = (testBallPos - targetPos).Magnitude
+
+		if ballDistToMe <= spamDist and meDistToTarget <= spamDist then
+			if ballDistToTarget <= meDistToTarget or meDistToTarget <= 4 then
+				return true
+			end
+		end
+
+		if rem <= 1e-5 then
+			break
+		end
+		rem -= step
 	end
 
-	return (ballPos - targetPos).Magnitude <= (playerPos - targetPos).Magnitude or (playerPos - targetPos).Magnitude <= 4
+	return false
+end
+
+local segmentPool = {}
+local function renderCurve(points, activeColor)
+	local colorToUse = activeColor or Config.RayColor
+	local segs = math.max(0, #points - 1)
+	for i = 1, math.max(segs, #segmentPool) do
+		local part = segmentPool[i]
+		if i <= segs then
+			if not part then
+				part = Instance.new("Part")
+				part.Name = "BallCurveSegment_" .. i
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanTouch = false
+				part.CanQuery = false
+				part.CastShadow = false
+				part.Material = Enum.Material.Neon
+				segmentPool[i] = part
+			end
+			part.Color = colorToUse
+			part.Transparency = Config.RayTransparency
+
+			local a, b = points[i], points[i + 1]
+			local dist = (b - a).Magnitude
+			if dist >= 0.04 then
+				if part.Parent ~= Workspace then
+					part.Parent = Workspace
+				end
+				part.Size = Vector3.new(Config.Thickness, Config.Thickness, dist)
+				part.CFrame = CFrame.lookAt((a + b) * 0.5, b)
+			else
+				part.Parent = nil
+			end
+		elseif part then
+			part.Parent = nil
+		end
+	end
+end
+
+local function getData()
+	return (type(BallReplicator) == "table") and BallReplicator.syncData or nil
 end
 
 function createVisualizer()
