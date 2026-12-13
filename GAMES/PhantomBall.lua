@@ -772,7 +772,7 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 		return true
 	end
 
-	local horizon = math.max((deltaTime or 0) + getDataPingSeconds(), 0)
+	local horizon = math.max((deltaTime or 0) + getDataPingSeconds(0.75), 0)
 	local rem = horizon
 	local stepElapsed = 0
 	local prevPos = currentBallPos
@@ -851,28 +851,11 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
-	local sync = getData()
-	if not sync or type(sync.Speed) ~= "number" or sync.Speed < 10 then
-		return false
-	end
-
-	local playerPos = myRoot.Position
-	local targetPos = otherRoot.Position
-
-	local history = (type(BallReplicator) == "table") and BallReplicator.history or nil
-	local snap = history and history[#history]
-	local baseBallPos = (snap and typeof(snap.position) == "Vector3" and snap.position)
-		or (ballPart and ballPart:IsA("BasePart") and ballPart.Position)
-	if not baseBallPos then
-		return false
-	end
-
-	local speed = math.clamp(sync.Speed, 0, 600)
+	local speed = getBallSpeed()
 	local radius = syncParryRadius()
 	local ratio = speed / 600
 	local spamDist = radius + (math.max(radius, 34) - radius) * ratio
 
-	-- Quét trạng thái clash theo từng lát 1/200s trong phạm vi độ trễ snapshot/ping
 	local snapLatency = (snap and getSnapLatencySec(snap)) or 0
 	local scanSpan = math.clamp(snapLatency + getDataPingSeconds(0.25), 0, 0.25)
 	local rem = scanSpan
