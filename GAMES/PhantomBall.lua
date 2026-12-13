@@ -830,27 +830,32 @@ local function isInClash(targetPlayer, ballPart)
 		return false
 	end
 
-	local otherEntity = nil
-	if type(otherId) == "number" then
-		otherEntity = Players:GetPlayerByUserId(otherId) or (PracticeBot and PracticeBot.Find(otherId))
+	local playerPos = myRoot.Position
+	local targetPos = otherRoot.Position
+	local meDistToTarget = (playerPos - targetPos).Magnitude
+
+	local history = type(BallReplicator) == "table" and BallReplicator.history
+	local snap = (type(history) == "table" and #history > 0) and history[#history] or nil
+	local snapLatency = snap and getSnapLatencySec(snap) or 0
+
+	local baseBallPos
+	if snap and typeof(snap.position) == "Vector3" then
+		baseBallPos = getCurrentBallPosition(BallReplicator, snap, targetPos, snapLatency)
+	elseif ballPart and ballPart:IsA("BasePart") then
+		baseBallPos = ballPart.Position
+	else
+		baseBallPos = getCurrentBallPosition(BallReplicator, {}, targetPos, 0)
 	end
 
-	local myChar = targetPlayer.Character
-	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-
-	local otherChar = otherEntity and otherEntity.Character
-	local otherRoot = otherChar and otherChar:FindFirstChild("HumanoidRootPart")
-
-	if not (myRoot and otherRoot and otherEntity ~= targetPlayer) then
-		return false
+	if typeof(baseBallPos) ~= "Vector3" then
+		return meDistToTarget <= spamDist
 	end
 
-	if not (Workspace:GetAttribute("GameBallTarget") == player.UserId or Workspace:GetAttribute("GameBallTarget") == lastParryTarget) then
-		return false
-	end
+	local rem = math.max(getDataPingSeconds(0.5), 0)
+	local stepElapsed = 0
 
 	while rem >= 0 do
-		local step = (rem > 0) and math.min(rem, Config.Step) or 0
+		local step = (rem > 0) and math.min(rem, Config.Step or (1 / 120)) or 0
 		stepElapsed += step
 
 		local testBallPos = baseBallPos
@@ -862,10 +867,9 @@ local function isInClash(targetPlayer, ballPart)
 		end
 
 		local ballDistToMe = (testBallPos - playerPos).Magnitude
-		local meDistToTarget = (playerPos - targetPos).Magnitude
 		local ballDistToTarget = (testBallPos - targetPos).Magnitude
 
-		if ballDistToMe <= spamDist and meDistToTarget <= spamDist then
+		if ballDistToMe <= 30 and meDistToTarget <= spamDist then
 			if ballDistToTarget <= meDistToTarget or meDistToTarget <= 4 then
 				return true
 			end
@@ -878,6 +882,7 @@ local function isInClash(targetPlayer, ballPart)
 	end
 
 	return false
+
 end
 
 local segmentPool = {}
