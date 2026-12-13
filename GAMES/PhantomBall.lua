@@ -667,20 +667,58 @@ local function getBallDistance(plr)
 	end
 	return 10000
 end
-
-local function PredictParry(predicted, now, look)
-	local pendingRemaining = 0
-	if state.PendingPredictUntil ~= nil then
-		pendingRemaining = math.max(state.PendingPredictUntil - now, 0)
+function Config.PredictDeflect(self, lookDir, duration)
+	if not self or not self.hasState then
+		return nil
+	end
+	if type(self.IsLocalTarget) == "function" and not self:IsLocalTarget() then
+		return nil
+	end
+	if typeof(lookDir) ~= "Vector3" or lookDir.Magnitude < 0.01 then
+		return nil
 	end
 
-	if pendingRemaining > 0 and typeof(look) == "Vector3" and look.Magnitude >= 1e-4
-		and type(BallReplicator) == "table" and type(BallReplicator.PredictDeflect) == "function" and BallReplicator.hasState then
-		local okTarget = type(BallReplicator.IsLocalTarget) ~= "function" or BallReplicator:IsLocalTarget()
-		if okTarget then
-			pcall(BallReplicator.PredictDeflect, BallReplicator, look, math.clamp(pendingRemaining, 0.05, 0.6))
+	local ballModel = GameInfo and GameInfo.BallModel
+	if not ballModel or not ballModel:IsA("BasePart") then
+		return nil
+	end
+
+	local origin = ballModel.CFrame.Position
+	local killDist = (GameBall and type(GameBall.GetKillDistance) == "function") and GameBall:GetKillDistance() or 0
+	local maxTravel = nil
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local lives = plr:GetAttribute("Lives")
+		if plr == Players.LocalPlayer or (lives ~= nil and lives < 1) then
+			continue
+		end
+
+		local char = plr.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then
+			continue
+		end
+
+		local dist = math.max((hrp.Position - origin).Magnitude - killDist, 0)
+		if maxTravel == nil or dist < maxTravel then
+			maxTravel = dist
 		end
 	end
+
+	local now = os.clock()
+	local speed = (self.syncData and type(self.syncData.Speed) == "number") and self.syncData.Speed or 0
+
+	self.predictDeflect = {
+		origin = origin,
+		direction = lookDir.Unit,
+		speed = math.max(speed, 1),
+		startedAt = now,
+		expiresAt = now + math.clamp(duration or 0.6, 0, 0.6),
+		lastPosition = origin,
+		maxTravel = maxTravel,
+		travelled = 0,
+		speedFeel = false,
+	}
 end
 
 local function deflect(vector)
@@ -708,7 +746,7 @@ local function deflect(vector)
 		end
 	end
 
-	--PredictParry(predicted, now, vector)
+	Config:PredictDeflect(predicted, now, vector)
 	getBlock():FireServer(makeArgs(vector))
 end
 
