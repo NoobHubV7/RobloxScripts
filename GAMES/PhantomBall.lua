@@ -886,7 +886,7 @@ local function isInClash(targetPlayer, ballPart)
 		local ballDistToMe = (testBallPos - playerPos).Magnitude
 		local ballDistToTarget = (testBallPos - targetPos).Magnitude
 
-		if ballDistToMe <= 30 and meDistToTarget <= spamDist then
+		if ballDistToMe <= spamDist and meDistToTarget <= spamDist then
 			if ballDistToTarget <= meDistToTarget or meDistToTarget <= 4 then
 				return true
 			end
