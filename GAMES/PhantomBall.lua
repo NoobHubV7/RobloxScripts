@@ -46,7 +46,7 @@ local Ownership, active = false, false
 local trainingAreas = {}
 local lastParriedSnapTime = nil
 local cachedDeflectAbility
-local ability
+local ability, spamDist = nil, 15
 
 local Config = {
 	RayEnabled = true,
@@ -865,7 +865,7 @@ local function isInClash(targetPlayer, ballPart)
 		local meDistToTarget = (playerPos - targetPos).Magnitude
 		local ballDistToTarget = (testBallPos - targetPos).Magnitude
 
-		if ballDistToMe <= 30 and meDistToTarget <= spamDist then
+		if ballDistToMe <= spamDist and meDistToTarget <= spamDist then
 			if ballDistToTarget <= meDistToTarget or meDistToTarget <= 4 then
 				return true
 			end
@@ -1133,6 +1133,17 @@ do
 		Flag = "dhjwidujd",
 		Callback = function(Value)
 			CPS = 1 / Value
+		end
+	})
+	main:AddSlider({
+		Name = "Spam Distance",
+		Min = 10,
+		Max = 40,
+		Default = 15,
+		Round = 0,
+		Flag = "dhjwidujd",
+		Callback = function(Value)
+			spamDist = Value
 		end
 	})
 	main:AddToggle({
