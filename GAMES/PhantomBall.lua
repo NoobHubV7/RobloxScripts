@@ -1137,9 +1137,11 @@ function doParry(time)
 	end
 end
 
-RunService.PreRender:Connect(doParry)
-RunService.PreSimulation:Connect(doParry)
-RunService.PostSimulation:Connect(doParry)
+task.spawn(function()
+    RunService.PreRender:Connect(doParry)
+     RunService.PreSimulation:Connect(doParry)
+     RunService.PostSimulation:Connect(doParry)
+end)
 
 RunService.PostSimulation:Connect(function()
 	if Ownership then return end
@@ -1184,6 +1186,16 @@ RunService.PostSimulation:Connect(function()
 		Parried2 = true
 		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
 	end
+end)
+
+RunService.Heartbeat:Connect(function()
+    local pred = type(BallReplicator) == "table" and BallReplicator.predictDeflect
+    if pred then
+	       local isTarget = (type(BallReplicator.IsLocalTarget) == "function") and BallReplicator:IsLocalTarget()
+	       if not isTarget or os.clock() >= (pred.expiresAt or 0) then
+		          BallReplicator.predictDeflect = nil
+	       end
+    end
 end)
 
 task.wait(1.5)
