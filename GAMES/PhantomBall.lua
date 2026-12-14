@@ -1112,7 +1112,7 @@ RunService.Heartbeat:Connect(function(dt)
 		drawPts = trimTrailBehindBall(drawPts, ballPos)
 	end
 
-	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, Config.HorizonSec, dt)
+	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, Config.HorizonSec, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
 	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
