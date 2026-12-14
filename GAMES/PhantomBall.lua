@@ -62,8 +62,7 @@ local Config = {
 	OnlyWhenTargeted = true,
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
-	Step = 1 / 120,
-	predictDeflect = nil
+	Step = 1 / 120
 }
 
 local function syncParryRadius()
@@ -697,79 +696,19 @@ local function getBallDistance(plr)
 	return 10000
 end
 
-function Config:PredictDeflect(lookDir, duration)
-	if type(BallReplicator) ~= "table" or not BallReplicator.hasState then
-		return nil
-	end
-	if type(BallReplicator.IsLocalTarget) == "function" and not BallReplicator:IsLocalTarget() then
-		BallReplicator.predictDeflect = nil
-		return nil
-	end
-	if typeof(lookDir) ~= "Vector3" or lookDir.Magnitude < 0.01 then
-		return nil
+local function fireBindableEvent(predicted, now, look)
+	if typeof(BindableEvent) ~= "Instance" or not BindableEvent:IsA("BindableEvent") then
+		return
 	end
 
-	local ballModel = GameInfo and GameInfo.BallModel
-	local origin = (ballModel and ballModel:IsA("BasePart") and ballModel.CFrame.Position)
-		or (typeof(BallReplicator.lastRenderPosition) == "Vector3" and BallReplicator.lastRenderPosition)
-	if typeof(origin) ~= "Vector3" then
-		return nil
-	end
-
-	local killDist = (GameBall and type(GameBall.GetKillDistance) == "function") and GameBall:GetKillDistance() or 0
-	local maxTravel = nil
-
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr == player then
-			continue
-		end
-		local lives = plr:GetAttribute("Lives")
-		if lives ~= nil and lives < 1 then
-			continue
-		end
-		local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-		if not hrp then
-			continue
-		end
-		local dist = math.max((hrp.Position - origin).Magnitude - killDist, 0)
-		if maxTravel == nil or dist < maxTravel then
-			maxTravel = dist
-		end
-	end
-
-	local now = os.clock()
-	local speed = (BallReplicator.syncData and type(BallReplicator.syncData.Speed) == "number") and BallReplicator.syncData.Speed or 0
-
-	Config.predictDeflect = {
-		origin = origin,
-		direction = lookDir.Unit,
-		speed = math.max(speed, 1),
-		startedAt = now,
-		expiresAt = now + math.clamp(duration or 0.6, 0, 0.6),
-		lastPosition = origin,
-		maxTravel = maxTravel,
-		travelled = 0,
-		speedFeel = false,
-	}
-
-	if type(BallReplicator.DrawBall) == "function" then
-		BallReplicator:DrawBall(origin)
-	end
-end
-
-local function PredictParry(predicted, now, look)
 	local pendingRemaining = 0
 	if state.PendingPredictUntil ~= nil then
-		pendingRemaining = math.max(state.PendingPredictUntil - now, 0)
+		pendingRemaining = math.max(state.PendingPredictUntil - (now or os.clock()), 0)
 	end
 
-	if pendingRemaining > 0 and typeof(look) == "Vector3" and look.Magnitude >= 1e-4
-		and type(Config) == "table" and type(Config.PredictDeflect) == "function" and BallReplicator.hasState then
-		local okTarget = type(BallReplicator.IsLocalTarget) ~= "function" or BallReplicator:IsLocalTarget()
-		if okTarget then
-			pcall(Config.PredictDeflect, Config, look, math.clamp(pendingRemaining, 0.05, 0.6))
-		end
-	end
+	local outOfWindow = not predicted
+	local window = predicted and 0 or pendingRemaining
+	BindableEvent:Fire(outOfWindow, outOfWindow, window)
 end
 
 function Config:Deflect(vector)
@@ -797,7 +736,7 @@ function Config:Deflect(vector)
 		end
 	end
 
-	PredictParry(predicted, now, vector)
+	fireBindableEvent(predicted, now, vector)
 	getBlock():FireServer(makeArgs(vector))
 end
 
@@ -1237,16 +1176,6 @@ RunService.PostSimulation:Connect(function()
 		Parried2 = true
 		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
 	end
-end)
-
-RunService.Heartbeat:Connect(function()
-    local pred = type(Config) == "table" and Config.predictDeflect
-    if pred then
-	    local isTarget = (type(BallReplicator.IsLocalTarget) == "function") and BallReplicator:IsLocalTarget()
-	    if not isTarget or os.clock() >= (pred.expiresAt or 0) then
-		    Config.predictDeflect = nil
-	    end
-    end
 end)
 
 task.wait(1.5)
