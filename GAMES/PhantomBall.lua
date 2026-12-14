@@ -797,8 +797,7 @@ function Config:tryDeflect(br, snap, targetPos, deltaTime)
 		return true
 	end
 
-	local horizon = math.max((deltaTime or 0) + getDataPingSeconds(0.75), 0)
-	local rem = horizon
+	local rem = getDataPingSeconds(0.75) + (deltaTime or 0)
 	local stepElapsed = 0
 
 	while rem > 1e-5 do
@@ -806,7 +805,7 @@ function Config:tryDeflect(br, snap, targetPos, deltaTime)
 		rem -= step
 		stepElapsed += step
 
-		local nextPos = simulateAtOffset(br, snap, targetPos, baseAge + stepElapsed)
+		local nextPos = simulateAtOffset(br, snap, targetPos, stepElapsed)
 		if typeof(nextPos) ~= "Vector3" then
 			break
 		end
