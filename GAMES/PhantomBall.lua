@@ -841,9 +841,11 @@ function Config:getSpamDist(targetPlayer)
 
 	local clampedWin = math.clamp(win, 0.08, 0.85)
 	local windowBoost = math.clamp((0.35 - clampedWin) * 25, -3, 8)
-	local speedBoost = math.max(speed - BASE_SPEED, 0) * 0.045
 
-	return math.clamp(12 + speedBoost + windowBoost, 10, 48)
+	local ratio = math.clamp((speed - BASE_SPEED) / math.max(600 - BASE_SPEED, 1), 0, 1)
+	local baseDist = 12 + (35 - 12) * ratio
+
+	return math.clamp(baseDist + windowBoost, 10, 35)
 end
 
 local function isInClash(targetPlayer, ballPart)
