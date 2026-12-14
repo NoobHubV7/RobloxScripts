@@ -1120,6 +1120,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 function doParry(time)
+ if not (ability:IsAvailable(true)) then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
