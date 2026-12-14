@@ -711,7 +711,7 @@ local function PredictParry(predicted, now, look)
 	end
 end
 
-local function Config:Deflect(vector)
+function Config:Deflect(vector)
 	local now = os.clock()
 
 	if not isOwnerAlive(state.Owner) then
