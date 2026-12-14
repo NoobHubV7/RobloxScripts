@@ -711,7 +711,7 @@ local function PredictParry(predicted, now, look)
 	end
 end
 
-local function deflect(vector)
+local function Config:Deflect(vector)
 	local now = os.clock()
 
 	if not isOwnerAlive(state.Owner) then
@@ -768,7 +768,7 @@ local function onClientTick()
 	end
 end
 
-local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTime)
+function Config:tryDeflect(br, snap, targetPos, deltaTime)
 	if not br or not snap or typeof(snap.position) ~= "Vector3" then
 		return false
 	end
@@ -787,7 +787,7 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
 	local triggerRadius = math.min(deflectRange + stepPad, deflectRange)
 
-	local baseAge = math.max(age or 0, 0)
+	local baseAge = getSnapLatencySec(snap)
 	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, baseAge)
 	if typeof(currentBallPos) ~= "Vector3" then
 		return false
@@ -800,7 +800,6 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 	local horizon = math.max((deltaTime or 0) + getDataPingSeconds(0.75), 0)
 	local rem = horizon
 	local stepElapsed = 0
-	local prevPos = currentBallPos
 
 	while rem > 1e-5 do
 		local step = (rem < Config.Step) and rem or Config.Step
@@ -812,21 +811,10 @@ local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTi
 			break
 		end
 
-		local seg = nextPos - prevPos
-		local segLenSq = seg:Dot(seg)
-		local closestPos = nextPos
-		if segLenSq > 1e-8 then
-			local t = math.clamp((currentPos - prevPos):Dot(seg) / segLenSq, 0, 1)
-			closestPos = prevPos + seg * t
-		end
-
-		if (closestPos - currentPos).Magnitude <= triggerRadius then
+		if (nextPos - currentPos).Magnitude <= triggerRadius then
 			return true
 		end
-
-		prevPos = nextPos
 	end
-
 	return false
 end
 
@@ -1112,12 +1100,12 @@ RunService.Heartbeat:Connect(function(dt)
 		drawPts = trimTrailBehindBall(drawPts, ballPos)
 	end
 
-	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, Config.HorizonSec, snapLatency, dt)
+	local ready = Config:tryDeflect(BallReplicator, snap, targetPos, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
 	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
 		Parried = true
-		deflect(getCurveDirection())
+		Config:Deflect(getCurveDirection())
 	end
 end)
 
@@ -1127,7 +1115,7 @@ function doParry(time)
 	end
 	if SpamParry and (tick() - lastTime) >= (CPS or time) then
 		lastTime = tick()
-		deflect(workspace.CurrentCamera.CFrame.LookVector)
+		Config:Deflect(workspace.CurrentCamera.CFrame.LookVector)
 	end
 end
 
