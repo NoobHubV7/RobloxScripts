@@ -670,7 +670,7 @@ local function estimateWindow(speed, plr)
 		local maxSpeed = GameBall:GetMaxSpeed()
 		local denom = math.max(maxSpeed - baseSpeed, 1e-4)
 		local ratio = math.clamp((speed - baseSpeed) / denom, 0, 1)
-		local w = ratio * -0.65 + 0.85
+		local w = ratio * -0.6499999999999999 + 0.85
 		if GameBall:IsInClash(plr) then
 			w = GameBall:ApplyClashPressure(math.max(w, GameBall:GetClashMinWindow(speed)), plr)
 		end
