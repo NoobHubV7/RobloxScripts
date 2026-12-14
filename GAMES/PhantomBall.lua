@@ -797,22 +797,33 @@ function Config:tryDeflect(br, snap, targetPos, deltaTime)
 		return true
 	end
 
-	local rem = getDataPingSeconds(0.75) + (deltaTime or 0)
+	local rem = (deltaTime or 0) + getDataPingSeconds(0.75)
 	local stepElapsed = 0
+	local prevPos = currentBallPos
 
 	while rem > 1e-5 do
 		local step = (rem < Config.Step) and rem or Config.Step
 		rem -= step
 		stepElapsed += step
 
-		local nextPos = simulateAtOffset(br, snap, targetPos, stepElapsed)
+		local nextPos = simulateAtOffset(br, snap, targetPos, baseAge + stepElapsed)
 		if typeof(nextPos) ~= "Vector3" then
 			break
 		end
 
-		if (nextPos - currentPos).Magnitude <= triggerRadius then
+		local seg = nextPos - prevPos
+		local segLenSq = seg:Dot(seg)
+		local closestPos = nextPos
+		if segLenSq > 1e-8 then
+			local t = math.clamp((currentPos - prevPos):Dot(seg) / segLenSq, 0, 1)
+			closestPos = prevPos + seg * t
+		end
+
+		if (closestPos - currentPos).Magnitude <= triggerRadius then
 			return true
 		end
+
+		prevPos = nextPos
 	end
 	return false
 end
