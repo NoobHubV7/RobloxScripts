@@ -1096,7 +1096,7 @@ RunService.PostSimulation:Connect(doParry)
 RunService.PostSimulation:Connect(function()
 	if Ownership then return end
 	if AutoSpam then
-		SpamParry = isInClash(player, GameInfo.BallModel)
+		SpamParry = isInClash(player, refreshBall())
 	else
 		SpamParry = false
 	end
