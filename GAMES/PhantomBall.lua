@@ -662,7 +662,7 @@ local function estimateWindow(speed, plr)
 	return ok and win
 end
 
-local function Config:setCooldown(sec)
+function Config:setCooldown(sec)
 	if not ability then return end
 	if sec > 0 then
 		ability.LastLockout = sec
