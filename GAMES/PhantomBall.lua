@@ -629,7 +629,7 @@ local CAnimationManager = requireByName("CAnimationManager", "CAnimationManager"
 local BallFeel = requireByName("BallFeel", "BallFeel")
 local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
-local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/Local
+local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
 local function isOwnerAlive(plr)
 	local char = plr and plr.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
