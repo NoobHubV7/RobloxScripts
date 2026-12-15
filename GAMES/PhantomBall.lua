@@ -644,6 +644,7 @@ local function getBallSpeed()
 		if snap and type(snap.speed) == "number" and snap.speed > 0 then
 			return snap.speed
 		end
+		return BallReplicator.syncData.Speed
 	end
 end
 
