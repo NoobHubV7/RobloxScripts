@@ -697,7 +697,7 @@ local function computeBlockFeedback()
 		win = 0.25
 	end
 
-	local dist = (ability and type(ability.GetBallDistance) == "function" and ability:GetBallDistance())[span_7](start_span)[span_7](end_span)[span_8](start_span)[span_8](end_span)
+	local dist = (ability and type(ability.GetBallDistance) == "function" and ability:GetBallDistance())
 		or getBallDistance(player)
 
 	local outOfWindow = false
@@ -714,7 +714,7 @@ end
 
 local function fireBindableEvent(outOfWindow, outOfRange, windowArg)
 	if typeof(BindableEvent) == "Instance" and BindableEvent:IsA("BindableEvent") then
-		BindableEvent:Fire(outOfWindow, outOfRange, windowAr
+		BindableEvent:Fire(outOfWindow, outOfRange, windowArg)
 	end
 end
 
