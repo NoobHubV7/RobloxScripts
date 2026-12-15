@@ -633,20 +633,7 @@ local CAnimationManager = requireByName("CAnimationManager", "CAnimationManager"
 local BallFeel = requireByName("BallFeel", "BallFeel")
 local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
-local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
-
-local state = {
-	Owner = player,
-	PendingPredictUntil = nil,
-	PendingPredictRange = nil,
-	PendingPressAt = nil,
-	PredictedResetUntil = nil,
-	HeldServerCooldown = nil,
-	HeldServerCooldownAt = nil,
-	seq = math.random(0, 65535),
-	pbq = nil,
-}
-
+local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/Local
 local function isOwnerAlive(plr)
 	local char = plr and plr.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -696,76 +683,51 @@ local function getBallDistance(plr)
 	return 10000
 end
 
-local function fireBindableEvent(predicted, now, look)
-	if typeof(BindableEvent) ~= "Instance" or not BindableEvent:IsA("BindableEvent") then
-		return
+local function computeBlockFeedback()
+	local effectiveRange = syncParryRadius()
+
+	local inRange = false
+	if BallFeel and type(BallFeel.IsInBlockRange) == "function" then
+		local ok, res = pcall(function()
+			return BallFeel.IsInBlockRange(effectiveRange)
+		end)
+		inRange = ok and (res == true)
 	end
 
-	local pendingRemaining = 0
-	if state.PendingPredictUntil ~= nil then
-		pendingRemaining = math.max(state.PendingPredictUntil - (now or os.clock()), 0)
+	local outOfRange = not inRange
+	local speed = getBallSpeed() or 0
+	local win = estimateWindow(speed, player)
+	if type(win) ~= "number" or win ~= win then
+		win = 0.25
 	end
 
-	local outOfWindow = not predicted
-	local window = predicted and 0 or pendingRemaining
-	BindableEvent:Fire(outOfWindow, outOfWindow, window)
+	local dist = (ability and type(ability.GetBallDistance) == "function" and ability:GetBallDistance())[span_7](start_span)[span_7](end_span)[span_8](start_span)[span_8](end_span)
+		or getBallDistance(player)
+
+	local outOfWindow = false
+	if outOfRange then
+		local distDiff = dist - effectiveRange
+		if distDiff > 0 then
+			outOfWindow = (speed <= 0.0001) or ((distDiff / speed) > (win * 0.3))
+		end
+	end
+
+	local windowArg = (not outOfRange) and 0 or win 
+	return outOfWindow, outOfRange, windowArg
+end
+
+local function fireBindableEvent(outOfWindow, outOfRange, windowArg)
+	if typeof(BindableEvent) == "Instance" and BindableEvent:IsA("BindableEvent") then
+		BindableEvent:Fire(outOfWindow, outOfRange, windowAr
+	end
 end
 
 function Config:Deflect(vector)
-	local now = os.clock()
-
-	if not isOwnerAlive(state.Owner) then
+	if not isOwnerAlive(player) then
 		return
 	end
-	local range = syncParryRadius()
-	local predicted = false
-
-	if BallFeel and type(BallFeel.TryPredictParry) == "function" then
-		local okPred, resPred = pcall(function()
-			return BallFeel.TryPredictParry(range)
-		end)
-		if okPred and resPred then
-			predicted = true
-			local ping2 = state.Owner:GetNetworkPing() * 2
-			state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
-			state.PendingPredictUntil = nil
-		else
-			state.PendingPredictUntil = now + estimateWindow(getBallSpeed(), state.Owner)
-			state.PendingPredictRange = range
-			state.PendingPressAt = now
-		end
-	end
-
-	fireBindableEvent(predicted, now, vector)
+	fireBindableEvent(computeBlockFeedback())
 	getBlock():FireServer(makeArgs(vector))
-end
-
-local function onClientTick()
-	local now = os.clock()
-
-	local held = state.HeldServerCooldown
-	if held ~= nil and now >= (state.PredictedResetUntil or 0) then
-		state.HeldServerCooldown = nil
-		state.HeldServerCooldownAt = nil
-	end
-
-	local pendingUntil = state.PendingPredictUntil
-	if pendingUntil ~= nil then
-		if pendingUntil <= now or not isOwnerAlive(state.Owner) then
-			state.PendingPredictUntil = nil
-		elseif BallFeel and type(BallFeel.TryPredictParry) == "function" then
-			local okPred, resPred = pcall(function()
-				return BallFeel.TryPredictParry(state.PendingPredictRange)
-			end)
-			if okPred and resPred then
-				state.PendingPredictUntil = nil
-				state.HeldServerCooldown = estimateWindow(getBallSpeed(), state.Owner)
-				state.HeldServerCooldownAt = state.PendingPressAt or now
-				local ping2 = state.Owner:GetNetworkPing() * 2
-				state.PredictedResetUntil = now + math.clamp(ping2, 0, 1) + 0.25
-			end
-		end
-	end
 end
 
 function Config:tryDeflect(br, snap, targetPos, deltaTime)
@@ -1071,7 +1033,6 @@ RunService.PreSimulation:Connect(function(dt)
 end)
 
 RunService.Heartbeat:Connect(function(dt)
-	onClientTick()
 	if visual and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
 		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
 		local hrp = player.Character.HumanoidRootPart
