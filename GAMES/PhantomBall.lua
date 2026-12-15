@@ -662,6 +662,14 @@ local function estimateWindow(speed, plr)
 	return ok and win
 end
 
+local function Config:setCooldown(sec)
+	if not ability then return end
+	if sec > 0 then
+		ability.LastLockout = sec
+	end
+	ability.Cooldown = sec
+end
+
 local function getBallDistance(plr)
 	local char = plr and plr.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -712,17 +720,12 @@ local function computeBlockFeedback()
 	return outOfWindow, outOfRange, windowArg
 end
 
-local function fireBindableEvent(outOfWindow, outOfRange, windowArg)
-	if typeof(BindableEvent) == "Instance" and BindableEvent:IsA("BindableEvent") then
-		BindableEvent:Fire(outOfWindow, outOfRange, windowArg)
-	end
-end
-
 function Config:Deflect(vector)
 	if not isOwnerAlive(player) then
 		return
 	end
-	fireBindableEvent(computeBlockFeedback())
+	Config:setCooldown(ability:GetBlockCooldown())
+	BindableEvent:Fire(computeBlockFeedback())
 	getBlock():FireServer(makeArgs(vector))
 end
 
