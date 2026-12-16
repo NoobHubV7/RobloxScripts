@@ -630,7 +630,11 @@ local function isOwnerAlive(plr)
 end
 
 local function getBallSpeed()
-	return Config.Snapshot.speed
+	local snap = Config.Snapshot
+	if snap and typeof(snap) == "table" then
+		return snap.speed
+	end
+	return BallReplicator.syncData.Speed
 end
 
 local function estimateWindow(speed, plr)
@@ -1032,7 +1036,6 @@ RunService.Heartbeat:Connect(function(dt)
     local snap = Config.Snapshot
 	if not snap or typeof(snap.position) ~= "Vector3" then
 		renderCurve({})
-		return
 	end
 
 	local snapLatency = getSnapLatencySec(snap)
