@@ -570,20 +570,11 @@ local function trimTrailBehindBall(points, ballPos)
 end
 
 local function getCurrentBallPosition(br, snap, targetPos, age)
-	if br.lastRenderPosition then
+	if br and br.lastRenderPosition then
 		return br.lastRenderPosition
 	end
-	if type(br.SampleHistory) == "function" and br.history and #br.history > 0 then
-		local nowServer = Workspace:GetServerTimeNow()
-		local ok, okPos = pcall(function()
-			return br:SampleHistory(br.history[1], br.history[2], nowServer)
-		end)
-		if ok and typeof(okPos) == "Vector3" then
-			return okPos
-		end
-	end
-	local simPos = simulateAtOffset(br, snap, targetPos, math.clamp(age, 0, 1))
-	return simPos or snap.position
+	local simPos = simulateAtOffset(br, snap, targetPos, math.clamp(age or 0, 0, 1))
+	return simPos or (snap and snap.position)
 end
 
 local runtimeLib
@@ -855,19 +846,14 @@ local function isInClash(targetPlayer, ballPart)
 	local targetPos = otherRoot.Position
 	local meDistToTarget = (playerPos - targetPos).Magnitude
 
-	local history = type(BallReplicator) == "table" and BallReplicator.history
-	local snap = (type(history) == "table" and #history > 0) and history[#history] or nil
-	local snapLatency = snap and getSnapLatencySec(snap) or 0
+	local snap = type(Config) == "table" and Config.Snapshot or nil
+	local snapLatency = (snap and typeof(snap.position) == "Vector3") and getSnapLatencySec(snap) or 0
 
 	local baseBallPos
 	if snap and typeof(snap.position) == "Vector3" then
 		baseBallPos = getCurrentBallPosition(BallReplicator, snap, targetPos, snapLatency)
 	elseif ballPart and typeof(ballPart) == "Instance" and ballPart:IsA("BasePart") then
 		baseBallPos = ballPart.Position
-	end
-
-	if typeof(baseBallPos) ~= "Vector3" then
-		return false
 	end
     spamDist = Config:getSpamDist(targetPlayer)
 	local rem = math.max(getDataPingSeconds(0.5), 0)
