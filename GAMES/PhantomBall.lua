@@ -1043,14 +1043,12 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if not Config.RayEnabled or type(BallReplicator) ~= "table" or not BallReplicator.hasState then
 		renderCurve({})
-		return
 	end
 
 	local history = BallReplicator.history
 	local snap = history and history[#history]
 	if not snap or typeof(snap.position) ~= "Vector3" then
 		renderCurve({})
-		return
 	end
 
 	local snapLatency = getSnapLatencySec(snap)
