@@ -794,25 +794,39 @@ function Config:tryDeflect(br, targetPos, deltaTime)
 	local deflectRange = syncParryRadius()
 	local speed = getBallSpeed()
 
-	local stepPad = math.clamp(speed * 0.012, 0, deflectRange * 0.12)
-	local triggerRadius = math.min(deflectRange + stepPad, deflectRange)
+	local stepDt = Config.Step or (1 / 120)
+	local stepPad = math.clamp(speed * stepDt, 0, deflectRange * 0.25)
+	local triggerRadius = deflectRange + stepPad
 
-	local currentBallPos = getCurrentBallPosition(br)
-	if typeof(currentBallPos) ~= "Vector3" then
+	local rawBallPos = getCurrentBallPosition(br)
+	if typeof(rawBallPos) ~= "Vector3" then
 		return false
 	end
 
+	local pingSec = getDataPingSeconds(0.75)
+	local pktAge = 0
+	if type(br.lastPacket) == "number" then
+		pktAge = math.clamp(os.clock() - br.lastPacket, 0, 0.2)
+	end
+
+	local totalLead = pingSec + pktAge
+	local currentBallPos = (totalLead > 1e-4)
+		and simulateAtOffset(br, rawBallPos, targetPos, totalLead)
+		or rawBallPos
+	if typeof(currentBallPos) ~= "Vector3" then
+		currentBallPos = rawBallPos
+	end
+
 	if (currentBallPos - currentPos).Magnitude <= triggerRadius then
-		print("Parry!")
 		return true
 	end
 
-	local rem = (deltaTime or 0) + getDataPingSeconds(0.75)
+	local rem = (deltaTime or 0) + pingSec
 	local stepElapsed = 0
 	local prevPos = currentBallPos
 
 	while rem > 1e-5 do
-		local step = (rem < Config.Step) and rem or Config.Step
+		local step = (rem < stepDt) and rem or stepDt
 		rem -= step
 		stepElapsed += step
 
@@ -830,7 +844,6 @@ function Config:tryDeflect(br, targetPos, deltaTime)
 		end
 
 		if (closestPos - currentPos).Magnitude <= triggerRadius then
-			print("Parry!")
 			return true
 		end
 
