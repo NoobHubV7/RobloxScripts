@@ -795,8 +795,8 @@ function Config:tryDeflect(br, targetPos, deltaTime)
 	local speed = getBallSpeed()
 
 	local stepDt = Config.Step or (1 / 120)
-	local stepPad = math.clamp(speed * stepDt, 0, deflectRange * 0.25)
-	local triggerRadius = deflectRange + stepPad
+	local stepPad = math.clamp(speed * stepDt, 0, deflectRange * (0.1 + stepDt))
+	local triggerRadius = math.min(deflectRange + stepPad, deflectRange)
 
 	local rawBallPos = getCurrentBallPosition(br)
 	if typeof(rawBallPos) ~= "Vector3" then
