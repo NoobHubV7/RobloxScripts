@@ -58,7 +58,8 @@ local Config = {
 	OnlyWhenTargeted = true,
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
-	Step = 1 / 120
+	Step = 1 / 120,
+ Snapshot = {}
 }
 
 local function syncParryRadius()
@@ -1013,6 +1014,10 @@ eventRemote.OnClientEvent:Connect(function(kind, areaModel)
 			end
 		end
 	end
+end)
+
+ReplicatedStorage.Remotes.BallSnapshot.OnClientEvent:Connect(function(packet)
+  Config.Snapshot = BallReplicator:Decode(packet)
 end)
 
 task.spawn(function()
