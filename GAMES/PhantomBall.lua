@@ -724,46 +724,58 @@ local function getBallDistance(plr)
 	return 10000
 end
 
-local function computeBlockFeedback()
-	local effectiveRange = syncParryRadius()
-
-	local inRange = false
-	if BallFeel and type(BallFeel.IsInBlockRange) == "function" then
-		local ok, res = pcall(function()
-			return BallFeel.IsInBlockRange(effectiveRange)
-		end)
-		inRange = ok and (res == true)
-	end
-
-	local outOfRange = not inRange
-	local speed = getBallSpeed() or 0
-	local win = estimateWindow(speed, player)
-	if type(win) ~= "number" or win ~= win then
-		win = 0.25
-	end
-
-	local dist = (ability and type(ability.GetBallDistance) == "function" and ability:GetBallDistance())
-		or getBallDistance(player)
-
-	local outOfWindow = false
-	if outOfRange then
-		local distDiff = dist - effectiveRange
-		if distDiff > 0 then
-			outOfWindow = (speed <= 0.0001) or ((distDiff / speed) > (win * 0.3))
-		end
-	end
-
-	local windowArg = (not outOfRange) and 0 or win
-	return outOfWindow, outOfRange, windowArg
-end
-
 function Config:Deflect(vector)
 	if not isOwnerAlive(player) then
 		return
 	end
-	Config:setCooldown(ability:GetBlockCooldown())
-	BindableEvent:Fire(computeBlockFeedback())
-	getBlock():FireServer(makeArgs(vector))
+
+	local frozenUntil = player:GetAttribute("IllusionFrozenUntil")
+	if type(frozenUntil) == "number" and Workspace:GetServerTimeNow() < frozenUntil then
+		return
+	end
+
+	if ability and type(ability.IsAvailable) == "function" and ability:IsAvailable(true) then
+		local parryRange = (ability and type(ability.GetParryRange) == "function" and ability:GetParryRange())
+			or syncParryRadius()
+		local parryWindow = (ParryConfig and type(ParryConfig.ParryWindow) == "number" and ParryConfig.ParryWindow)
+			or 0.25
+		local parryCooldown = (ParryConfig and type(ParryConfig.ParryCooldown) == "number" and ParryConfig.ParryCooldown)
+			or (ability and type(ability.GetBlockCooldown) == "function" and ability:GetBlockCooldown())
+			or Config.CooldownSec
+
+		local inRange = false
+		if BallFeel and type(BallFeel.IsInBlockRange) == "function" then
+			local ok, res = pcall(function()
+				return BallFeel.IsInBlockRange(parryRange)
+			end)
+			inRange = ok and (res == true)
+		end
+
+		local speed = getBallSpeed()
+		if type(speed) ~= "number" or speed <= 0 or speed ~= speed then
+			speed = (ParryConfig and ParryConfig.StartSpeed) or 16
+		end
+
+		local dist = (ability and type(ability.GetBallDistance) == "function" and ability:GetBallDistance())
+			or getBallDistance(player)
+
+		local outOfRange = not inRange
+		local outOfWindow = false
+		if outOfRange then
+			local distDiff = math.max(0, dist - parryRange)
+			outOfWindow = (speed <= 0.0001) or ((distDiff / math.max(speed, 1)) > (parryWindow * 0.3))
+		end
+
+		local windowArg = (not outOfRange) and 0 or parryWindow
+
+		if ability and type(ability.SetCooldown) == "function" then
+			ability:SetCooldown(parryCooldown, true)
+		else
+			Config:setCooldown(parryCooldown)
+		end
+		BindableEvent:Fire(outOfWindow, outOfRange, windowArg)
+	end
+	getBlock():FireServer(makeArgs(normalizeDir(vector, normalizeDir(getCurveDirection()))))
 end
 
 function Config:tryDeflect(br, targetPos, deltaTime)
@@ -1102,15 +1114,13 @@ RunService.Heartbeat:Connect(function(dt)
 	local ready = Config:tryDeflect(BallReplicator, targetPos, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried and not SpamParry and ability and ability:IsAvailable(true) then
+	if enabled and ready and not Parried and not SpamParry and ability then
 		Parried = true
 		Config:Deflect(getCurveDirection())
-		print("Success")
 	end
 end)
 
 function doParry(time)
-	if not ability or not (ability:IsAvailable(true)) then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
