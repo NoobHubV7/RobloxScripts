@@ -721,14 +721,17 @@ end
 
 function Config:tryDeflect(br, snap, targetPos, deltaTime)
 	if not br or not snap or typeof(snap.position) ~= "Vector3" then
+		print("Snap is nil")
 		return false
 	end
 	if Config.OnlyWhenTargeted and Workspace:GetAttribute("GameBallTarget") ~= player.UserId then
+		print("Target is not localPlayer")
 		return false
 	end
 
 	local currentPos = getRootPosition(player)
 	if not currentPos then
+		print("Player not Pos")
 		return false
 	end
 
@@ -741,6 +744,7 @@ function Config:tryDeflect(br, snap, targetPos, deltaTime)
 	local baseAge = getSnapLatencySec(snap)
 	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, baseAge)
 	if typeof(currentBallPos) ~= "Vector3" then
+		print("BallPos is not Vector3")
 		return false
 	end
 
