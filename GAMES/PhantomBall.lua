@@ -1004,9 +1004,10 @@ eventRemote.OnClientEvent:Connect(function(kind, areaModel)
 end)
 
 ReplicatedStorage.Remotes.BallSnapshot.OnClientEvent:Connect(function(packet)
-  Config.Snapshot = BallReplicator:Decode(packet)
+	local decoded = BallReplicator:Decode(packet)
+	print("Decoded:", decoded, decoded and typeof(decoded.position), decoded and decoded.speed)
+	Config.Snapshot = decoded
 end)
-
 task.spawn(function()
 	while task.wait(0.1) do
 		if ShowVisualizer and not visual then
