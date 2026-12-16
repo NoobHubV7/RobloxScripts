@@ -59,8 +59,7 @@ local Config = {
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
 	Step = 1 / 120,
-	nextCorrection = Vector3.zero,
- correction = Vector3.zero
+    correction = Vector3.zero
 }
 
 local function syncParryRadius()
@@ -1127,8 +1126,7 @@ RunService.Heartbeat:Connect(function(dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
 	if enabled and ready and not Parried and not SpamParry then
-  local blockCap = math.max(30, getBallSpeed() * 0.2)
-  if Config.correction.Magnitude > blockCap or Config.nextCorrection.Magnitude > blockCap then
+        if Config.correction.Magnitude > math.max(30, getBallSpeed() * 0.2) then
 			return
 		end
 		Parried = true
@@ -1197,9 +1195,8 @@ end)
 
 RunService.Heartbeat:Connect(function(dt)
 	local brCorr = (typeof(BallReplicator.correction) == "Vector3") and BallReplicator.correction or Vector3.zero
-		local rate = (type(BallReplicator.correctionRate) == "number") and BallReplicator.correctionRate or 22
-		Config.nextCorrection = brCorr * math.exp(-rate * math.clamp(dt or 0, 0, 0.1))
-   Config.correction = brCorr
+	local rate = (type(BallReplicator.correctionRate) == "number") and BallReplicator.correctionRate or 22
+    Config.correction = brCorr
 end)
 
 task.wait(1.5)
