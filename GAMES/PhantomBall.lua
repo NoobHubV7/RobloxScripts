@@ -756,6 +756,7 @@ function Config:tryDeflect(br, snap, targetPos, deltaTime)
 	end
 
 	if (currentBallPos - currentPos).Magnitude <= triggerRadius then
+		print("Parry!")
 		return true
 	end
 
@@ -782,12 +783,12 @@ function Config:tryDeflect(br, snap, targetPos, deltaTime)
 		end
 
 		if (closestPos - currentPos).Magnitude <= triggerRadius then
+			print("Parry!")
 			return true
 		end
 
 		prevPos = nextPos
 	end
-	return false
 end
 
 function Config:getSpamDist(targetPlayer)
