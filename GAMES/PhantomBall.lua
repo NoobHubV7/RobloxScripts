@@ -856,18 +856,16 @@ end
 function Config:getSpamDist(targetPlayer)
 	local speed = getBallSpeed()
 	if type(speed) ~= "number" or speed <= 0 or speed ~= speed then
-		speed = BASE_SPEED
+		speed = (ParryConfig and type(ParryConfig.StartSpeed) == "number" and ParryConfig.StartSpeed) or BASE_SPEED
 	end
 
-	local win = estimateWindow(speed, targetPlayer)
-	if type(win) ~= "number" or win <= 0 or win ~= win then
-		win = 0.25
-	end
-
+	local win = (ParryConfig and type(ParryConfig.ParryWindow) == "number" and ParryConfig.ParryWindow) or 0.25
 	local clampedWin = math.clamp(win, 0.08, 0.85)
 	local windowBoost = math.clamp((0.35 - clampedWin) * 25, -3, 8)
 
-	local ratio = math.clamp((speed - BASE_SPEED) / math.max(600 - BASE_SPEED, 1), 0, 1)
+	local maxSpeed = (ParryConfig and type(ParryConfig.MaxSpeed) == "number" and ParryConfig.MaxSpeed) or 600
+	local baseSpeed = (ParryConfig and type(ParryConfig.StartSpeed) == "number" and ParryConfig.StartSpeed) or BASE_SPEED
+	local ratio = math.clamp((speed - baseSpeed) / math.max(maxSpeed - baseSpeed, 1), 0, 1)
 	local baseDist = 12 + (35 - 12) * ratio
 
 	return math.clamp(baseDist + windowBoost, 10, 35)
