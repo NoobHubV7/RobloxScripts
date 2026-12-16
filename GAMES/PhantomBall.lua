@@ -639,14 +639,7 @@ local function isOwnerAlive(plr)
 end
 
 local function getBallSpeed()
-	if type(BallReplicator) == "table" then
-		local history = BallReplicator.history
-		local snap = (type(history) == "table" and #history > 0) and history[#history] or nil
-		if snap and type(snap.speed) == "number" and snap.speed > 0 then
-			return snap.speed
-		end
-		return BallReplicator.syncData.Speed
-	end
+	return Config.Snapshot.speed
 end
 
 local function estimateWindow(speed, plr)
@@ -1049,11 +1042,11 @@ RunService.Heartbeat:Connect(function(dt)
 	if not Config.RayEnabled or type(BallReplicator) ~= "table" or not BallReplicator.hasState then
 		renderCurve({})
 	end
-
-	local history = BallReplicator.history
-	local snap = history and history[#history]
+		
+    local snap = Config.Snapshot
 	if not snap or typeof(snap.position) ~= "Vector3" then
 		renderCurve({})
+		return
 	end
 
 	local snapLatency = getSnapLatencySec(snap)
