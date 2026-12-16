@@ -59,7 +59,8 @@ local Config = {
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
 	Step = 1 / 120,
-	Snapshot = {}
+	correction = Vector3.zero,
+ correctionRate = 22
 }
 
 local function syncParryRadius()
@@ -1188,6 +1189,20 @@ RunService.PostSimulation:Connect(function()
 		Parried2 = true
 		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
 	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if type(BallReplicator) ~= "table" then
+		return
+	end
+
+	local brCorr = (typeof(BallReplicator.correction) == "Vector3") and BallReplicator.correction or Vector3.zero
+	local rate = (type(BallReplicator.correctionRate) == "number") and BallReplicator.correctionRate or 22
+	if brCorr.Magnitude > Config.correction.Magnitude then
+		Config.correction = brCorr
+	end
+	Config.correctionRate = rate
+	Config.correction = Config.correction * math.exp(-Config.correctionRate * math.clamp(dt, 0, 0.1))
 end)
 
 task.wait(1.5)
