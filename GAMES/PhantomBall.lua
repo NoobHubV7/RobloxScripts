@@ -994,3 +994,257 @@ function createVisualizer()
 	visual.CastShadow = true
 	visual.Color = Color3.fromRGB(0, 255, 0)
 end
+
+Workspace:GetAttributeChangedSignal("GameBallTarget"):Connect(function()
+	Parried = false
+end)
+
+btn.MouseButton1Click:Connect(function()
+	active = not active
+	Ownership = active
+	SpamParry = active
+	btn.Text = (active and "ON") or "OFF"
+end)
+
+ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, goalUserId, goalTargetId, speed)
+	if typeof(areaModel) == "Instance" and typeof(pos) == "Vector3" and typeof(vel) == "Vector3" and type(serverTime) == "number" then
+		local entry = getOrBuildAreaEntry(areaModel)
+		if not entry then
+			return
+		end
+		if entry.Snapshot and serverTime <= entry.Snapshot.Time then
+			return
+		end
+		if goalUserId ~= player.UserId then
+			Parried2 = false
+		end
+		entry.Snapshot = {
+			Position = pos,
+			Velocity = vel,
+			Time = serverTime,
+			GoalUserId = goalUserId,
+			GoalTargetId = goalTargetId,
+			Speed = tonumber(speed) or vel.Magnitude,
+			ReceivedAt = os.clock(),
+		}
+	end
+end)
+
+eventRemote.OnClientEvent:Connect(function(kind, areaModel)
+	if kind == "BallDespawn" then
+		if typeof(areaModel) == "Instance" and trainingAreas[areaModel] then
+			trainingAreas[areaModel].Snapshot = nil
+		end
+	elseif kind == "Kill" then
+		if typeof(areaModel) == "Instance" and trainingAreas[areaModel] then
+			trainingAreas[areaModel].Snapshot = nil
+		else
+			for _, entry in pairs(trainingAreas) do
+				entry.Snapshot = nil
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	while task.wait(0.1) do
+		if ShowVisualizer and not visual then
+			createVisualizer()
+		elseif not ShowVisualizer and visual then
+			visual:Destroy()
+			visual = nil
+		end
+	end
+end)
+
+RunService.PreSimulation:Connect(function(dt)
+	syncParryRadius()
+	Config.HorizonSec = Config.BaseHorizonSec
+	if not ability then ability = findDeflectAbility() end
+	Config.Step = dt * 0.5
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if visual and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+		visual.CFrame = visual.CFrame:Lerp(player.Character.HumanoidRootPart.CFrame, 0.4)
+		local diam = (getBallSpeed() * (dt + getDataPingSeconds(0.75))) * 2
+		visual.Size = visual.Size:Lerp(Vector3.new(diam, diam, diam), 0.4)
+	end
+
+	if not Config.RayEnabled or type(BallReplicator) ~= "table" or not BallReplicator.hasState then
+		renderCurve({})
+		return
+	end
+
+	local ballPos = getCurrentBallPosition(BallReplicator)
+	if typeof(ballPos) ~= "Vector3" then
+		renderCurve({})
+		return
+	end
+
+	local targetPos = getTargetPosFromReplicator()
+
+	local rawPts = {}
+	for i = 0, Config.Samples do
+		local alpha = i / Config.Samples
+		local offset = Config.HorizonSec * alpha
+		local pt = simulateAtOffset(BallReplicator, ballPos, targetPos, offset)
+		if pt then
+			table.insert(rawPts, pt)
+		end
+	end
+
+	local drawPts = buildSmoothCurvePoints(rawPts, Config.CurvePull)
+	if Config.TrimPassedTrail and #drawPts >= 2 then
+		drawPts = trimTrailBehindBall(drawPts, ballPos)
+	end
+
+	local ready = Config:tryDeflect(BallReplicator, targetPos, dt)
+	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
+
+	if enabled and ready and not Parried and not SpamParry and ability and ability:IsAvailable(true) then
+		Parried = true
+		Config:Deflect(getCurveDirection())
+		print("Success")
+	end
+end)
+
+function doParry(time)
+	if not ability or not (ability:IsAvailable(true)) then return end
+	if not SpamParry or (tick() - lastTime) < (CPS or time) then
+		return
+	end
+	if SpamParry and (tick() - lastTime) >= (CPS or time) then
+		lastTime = tick()
+		Config:Deflect(workspace.CurrentCamera.CFrame.LookVector)
+	end
+end
+
+RunService.PreRender:Connect(doParry)
+RunService.PreSimulation:Connect(doParry)
+RunService.PostSimulation:Connect(doParry)
+
+RunService.PostSimulation:Connect(function()
+	if Ownership then return end
+	if AutoSpam then
+		SpamParry = isInClash(player, refreshBall())
+	else
+		SpamParry = false
+	end
+end)
+
+RunService.PreRender:Connect(function()
+	if not visual then
+		return
+	end
+	if isInClash(player, refreshBall()) then
+		visual.Color = visual.Color:Lerp(Color3.fromRGB(0, 0, 0), 0.4)
+	else
+		visual.Color = visual.Color:Lerp(Color3.fromRGB(255, 255, 255), 0.4)
+	end
+end)
+
+RunService.PostSimulation:Connect(function()
+	if not enabled then
+		return
+	end
+
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local cam = Workspace.CurrentCamera
+	if not (hrp and cam) then
+		return
+	end
+
+	local entry = getCurrentTrainingEntry(hrp.Position)
+	local snap = entry and entry.Snapshot
+	if not snap or snap.GoalUserId ~= player.UserId then
+		return
+	end
+
+	local predictionPos = Config:SimulateFrom(snap, nil, 0.5)
+	if not Parried2 and typeof(predictionPos) == "Vector3" and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
+		Parried2 = true
+		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
+	end
+end)
+
+task.wait(1.5)
+
+do
+	local combat = Window:DrawTab({
+		Name = "Combat",
+		Icon = "swords",
+		Type = "Single"
+	})
+	local main = combat:DrawSection({ Name = "Combat" })
+	main:AddSlider({
+		Name = "Clicks Per Second",
+		Min = 1,
+		Max = 120,
+		Default = 30,
+		Round = 0,
+		Flag = "dhjwidujd",
+		Callback = function(Value)
+			CPS = 1 / Value
+		end
+	})
+	main:AddDropdown({
+		Name = "Curve Ball",
+		Default = selectedCurveMode,
+		Values = {"Camera", "Random", "Front", "Back", "Down", "Left", "Right", "Diagonal"},
+		Flag = "curve_ball_mode",
+		Callback = function(Value)
+			selectedCurveMode = Value
+		end
+	})
+	main:AddToggle({
+		Name = "Auto Parry",
+		Flag = "zjwkdncheiw",
+		Default = false,
+		Callback = function(state)
+			enabled = state
+			if not state then
+				Parried = false
+				lastParriedSnapTime = nil
+			end
+		end
+	})
+	main:AddToggle({
+		Name = "Auto Spam",
+		Flag = "owkdjdiw",
+		Default = false,
+		Callback = function(state)
+			AutoSpam = state
+			if not state then
+				SpamParry = false
+			end
+			btn.Visible = true
+		end
+	})
+	main:AddToggle({
+		Name = "Show Visualizer",
+		Flag = "xhfwixfjwd",
+		Default = false,
+		Callback = function(state)
+			ShowVisualizer = state
+		end
+	})
+end
+gui.Name = "ManualSpamGui"
+gui.ResetOnSpawn = false
+btn.Name = "ManualSpamBtn"
+btn.Size = UDim2.fromOffset(120, 42)
+btn.Position = UDim2.new(0.8, 0, 0.7, 0)
+btn.Text = "Manual Spam"
+btn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+btn.Active = true
+btn.Draggable = true
+btn.Visible = false
+Notifier.new({
+	Title = "Loader Script!",
+	Content = "Thank you for use this script!",
+	Duration = 10,
+	Icon = "rbxassetid://15544034532"
+})
