@@ -819,7 +819,7 @@ function Config:tryDeflect(br, snap, targetPos, age, snapLatency, deltaTime)
 
 	local baseAge = math.max(age or 0, 0)
 	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, baseAge)
-	if typeof(currentBallPos) ~= "Vector3" or Config:IsAvailable() then
+	if typeof(currentBallPos) ~= "Vector3" or not Config:IsAvailable() then
 		return false
 	end
 
