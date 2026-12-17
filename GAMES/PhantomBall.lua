@@ -788,7 +788,7 @@ local function onClientTick()
 	end
 end
 
-local function Config:tryDeflect(br, snap, targetPos, age, snapLatency, deltaTime)
+function Config:tryDeflect(br, snap, targetPos, age, snapLatency, deltaTime)
 	if not br or not snap or typeof(snap.position) ~= "Vector3" then
 		return false
 	end
