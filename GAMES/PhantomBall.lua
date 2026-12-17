@@ -711,6 +711,25 @@ local function PredictParry(predicted, now, look)
 	end
 end
 
+function Config:getArgs()
+	local range = syncParryRadius()
+	local speed = getBallSpeed()
+	local dist = getBallDistance(player)
+	local window = estimateWindow(speed, player)
+
+	local outOfRange = not BallFeel.TryPredictParry(range)
+	local outOfWindow = false
+
+	if outOfRange then
+		if speed <= 0.0001 or ((dist - range) / speed) > (window * 0.3) then
+			outOfWindow = true
+		end
+	end
+
+	local windowArg = outOfRange and math.max((state.PendingPredictUntil or os.clock()) - os.clock(), 0) or 0
+	return outOfWindow, outOfRange, windowArg
+end
+
 local function deflect(vector)
 	local now = os.clock()
 
@@ -720,7 +739,7 @@ local function deflect(vector)
 	local range = syncParryRadius()
 	local predicted = false
 
-	if BallFeel and type(BallFeel.TryPredictParry) == "function" then
+	if BallFeel and type(BallFeel.TryPredictParry) == "function" and ability:IsAvailable(true) then
 		local okPred, resPred = pcall(function()
 			return BallFeel.TryPredictParry(range)
 		end)
@@ -734,9 +753,10 @@ local function deflect(vector)
 			state.PendingPredictRange = range
 			state.PendingPressAt = now
 		end
+		ability:SetCooldown(ability:GetBlockCooldown(), true)
+		PredictParry(predicted, now, vector)
+		BindableEvent:Fire(Config:getArgs())
 	end
-
-	PredictParry(predicted, now, vector)
 	getBlock():FireServer(makeArgs(vector))
 end
 
@@ -768,7 +788,7 @@ local function onClientTick()
 	end
 end
 
-local function evaluateCurveParry(br, snap, targetPos, age, snapLatency, deltaTime)
+local function Config:tryDeflect(br, snap, targetPos, age, snapLatency, deltaTime)
 	if not br or not snap or typeof(snap.position) ~= "Vector3" then
 		return false
 	end
@@ -1115,14 +1135,13 @@ RunService.Heartbeat:Connect(function(dt)
 	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
-	if enabled and ready and not Parried and not SpamParry and ability:IsAvailable(true) then
+	if enabled and ready and not Parried and not SpamParry then
 		Parried = true
 		deflect(getCurveDirection())
 	end
 end)
 
 function doParry(time)
-	if not (ability:IsAvailable(true)) then return end
 	if not SpamParry or (tick() - lastTime) < (CPS or time) then
 		return
 	end
