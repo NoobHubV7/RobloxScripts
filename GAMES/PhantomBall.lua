@@ -723,14 +723,15 @@ end
 
 function Config:getArgs()
 	local range = syncParryRadius()
-	local speed = getBallSpeed()
+	local speed = getBallSpeed() or 0
 	local dist = getBallDistance(player)
-	local window = estimateWindow(speed, player)
+	local window = estimateWindow(speed, player) or 0
 
-	local outOfRange = not BallFeel.TryPredictParry(range)
+	local inRange = dist <= range
+	local outOfRange = not inRange
 	local outOfWindow = false
 
-	if outOfRange then
+	if outOfRange and (dist - range) > 0 then
 		if speed <= 0.0001 or ((dist - range) / speed) > (window * 0.3) then
 			outOfWindow = true
 		end
