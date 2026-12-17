@@ -853,7 +853,7 @@ end
 function Config:getSpamDist(targetPlayer)
 	local speed = getBallSpeed()
 	if type(speed) ~= "number" or speed <= 0 or speed ~= speed then
-		speed = BASE_SPEED --[span_3](start_span)[span_3](end_span)
+		speed = BASE_SPEED
 	end
 
 	local win = estimateWindow(speed, targetPlayer)
@@ -1132,7 +1132,7 @@ RunService.Heartbeat:Connect(function(dt)
 		drawPts = trimTrailBehindBall(drawPts, ballPos)
 	end
 
-	local ready = evaluateCurveParry(BallReplicator, snap, targetPos, age, snapLatency, dt)
+	local ready = Config:tryDeflect(BallReplicator, snap, targetPos, age, snapLatency, dt)
 	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
 	if enabled and ready and not Parried and not SpamParry then
@@ -1158,7 +1158,7 @@ RunService.PostSimulation:Connect(doParry)
 RunService.PostSimulation:Connect(function()
 	if Ownership then return end
 	if AutoSpam then
-		SpamParry = isInClash(player, GameInfo.BallModel)
+		SpamParry = isInClash(player, refreshBall())
 	else
 		SpamParry = false
 	end
