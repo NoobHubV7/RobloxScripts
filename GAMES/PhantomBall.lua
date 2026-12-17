@@ -664,7 +664,7 @@ local function getBallSpeed()
 	end
 end
 
-local function Config:IsAvailable()
+function Config:IsAvailable()
 	if type(BallReplicator) == "table" then
 		local history = BallReplicator.history
 		local snap = (type(history) == "table" and #history > 0) and history[#history] or nil
