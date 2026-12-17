@@ -733,7 +733,7 @@ function Config:Deflect(vector)
 	if type(frozenUntil) == "number" and Workspace:GetServerTimeNow() < frozenUntil then
 		return
 	end
-
+	getBlock():FireServer(makeArgs(normalizeDir(vector, normalizeDir(getCurveDirection()))))
 	if ability and type(ability.IsAvailable) == "function" and ability:IsAvailable(true) then
 		local parryRange = (ability and type(ability.GetParryRange) == "function" and ability:GetParryRange())
 			or syncParryRadius()
@@ -768,14 +768,9 @@ function Config:Deflect(vector)
 
 		local windowArg = (not outOfRange) and 0 or parryWindow
 
-		if ability and type(ability.SetCooldown) == "function" then
-			ability:SetCooldown(parryCooldown, true)
-		else
-			Config:setCooldown(parryCooldown)
-		end
 		BindableEvent:Fire(outOfWindow, outOfRange, windowArg)
+		ability:SetCooldown(parryCooldown, true)
 	end
-	getBlock():FireServer(makeArgs(normalizeDir(vector, normalizeDir(getCurveDirection()))))
 end
 
 function Config:tryDeflect(br, targetPos, deltaTime)
