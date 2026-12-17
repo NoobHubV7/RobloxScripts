@@ -664,6 +664,16 @@ local function getBallSpeed()
 	end
 end
 
+local function Config:IsAvailable()
+	if type(BallReplicator) == "table" then
+		local history = BallReplicator.history
+		local snap = (type(history) == "table" and #history > 0) and history[#history] or nil
+		if snap and type(snap.locked) == "boolean" then
+			return not snap.locked
+		end
+	end
+end
+
 local function estimateWindow(speed, plr)
 	local ok, win = pcall(function()
 		local baseSpeed = GameBall:GetBaseSpeed()
@@ -809,7 +819,7 @@ function Config:tryDeflect(br, snap, targetPos, age, snapLatency, deltaTime)
 
 	local baseAge = math.max(age or 0, 0)
 	local currentBallPos = getCurrentBallPosition(br, snap, targetPos, baseAge)
-	if typeof(currentBallPos) ~= "Vector3" then
+	if typeof(currentBallPos) ~= "Vector3" or Config:IsAvailable() then
 		return false
 	end
 
