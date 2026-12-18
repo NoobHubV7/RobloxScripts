@@ -269,8 +269,9 @@ until type(TrainingShared) == "table"
 local GameBall
 repeat
 	local ok, mod = pcall(require, ReplicatedStorage.TS.Gameplay.GameBall)
-	if ok and type(mod) == "table" and type(mod.GameBall) == "table" then
-		GameBall = mod.GameBall
+	if ok and type(mod) == "table" then
+		if mod["GameBall"] then GameBall = mod.GameBall return end
+		GameBall = mod
 	else
 		task.wait()
 	end
@@ -279,8 +280,9 @@ until type(GameBall) == "table"
 local BallFeel
 repeat
 	local ok, mod = pcall(require, ReplicatedStorage.TS.BallReplicator.BallFeel)
-	if ok and type(mod) == "table" and type(mod.BallFeel) == "table" then
-		BallFeel = mod.BallFeel
+	if ok and type(mod) == "table" then
+		if mod["BallFeel"] then BallFeel = BallFeel.GameBall return end
+		BallFeel = mod
 	else
 		task.wait()
 	end
