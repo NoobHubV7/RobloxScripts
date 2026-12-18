@@ -55,8 +55,9 @@ local lastParriedSnapTime = nil
 local cachedDeflectAbility
 local ability, spamDist = nil, 15
 
-local clickInstances = {}
+local lastClickTime = nil
 local realCPS = 0
+local IDLE_RESET = 1
 local windowStart = nil
 
 local Config = {
@@ -1088,13 +1089,15 @@ oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
 				valid = buffer.len(firstArg) >= 1 and buffer.readu8(firstArg, 0) == 1
 			end
 			if valid then
-				local now = os.clock()
-				if not windowStart then
-					windowStart = now
-				end
-				table.insert(clickInstances, now)
-				realCPS = #clickInstances
-			end
+   	  local now = os.clock()
+	     if lastClickTime then
+		      local dt = now - lastClickTime
+		      if dt > 0 then
+			       realCPS = 1 / dt
+		      end
+	     end
+	     lastClickTime = now
+    end
 		end
 	end
 	return oldNamecall(self, ...)
