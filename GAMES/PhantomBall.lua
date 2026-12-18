@@ -30,6 +30,13 @@ local Window = Compkiller.new({
 	TextSize = 15
 })
 
+local Watermark = Window:Watermark();
+
+local interval = Watermark:AddText({
+	Icon = "frame",
+	Text = "0/s",
+});
+
 local Notifier = Compkiller.newNotify()
 
 local player = Players.LocalPlayer
@@ -47,6 +54,10 @@ local trainingAreas = {}
 local lastParriedSnapTime = nil
 local cachedDeflectAbility
 local ability, spamDist = nil, 15
+
+local clickInstances = {}
+local realCPS = 0
+local windowStart = nil
 
 local Config = {
 	RayEnabled = true,
@@ -1058,6 +1069,37 @@ ballStateRemote.OnClientEvent:Connect(function(areaModel, pos, vel, serverTime, 
 	end
 end)
 
+RunService.Heartbeat:Connect(function()
+	if windowStart and (os.clock() - windowStart) >= 1 then
+		table.clear(clickInstances)
+		windowStart = nil
+		realCPS = 0
+	end
+end)
+
+local oldNamecall
+oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+	if getnamecallmethod() == "FireServer" then
+		local pbqRemote = getBlock()
+		ability = ability or findDeflectAbility()
+		if pbqRemote and self == pbqRemote and ability and type(ability.IsAvailable) == "function" and ability:IsAvailable(true) == true then
+			local firstArg = select(1, ...)
+			local valid = true
+			if typeof(firstArg) == "buffer" then
+				valid = buffer.len(firstArg) >= 1 and buffer.readu8(firstArg, 0) == 1
+			end
+			if valid then
+				if not windowStart then
+					windowStart = os.clock()
+				end
+				table.insert(clickInstances, os.clock())
+				realCPS = #clickInstances
+			end
+		end
+	end
+	return oldNamecall(self, ...)
+end)
+
 eventRemote.OnClientEvent:Connect(function(kind, areaModel)
 	if kind == "BallDespawn" then
 		if typeof(areaModel) == "Instance" and trainingAreas[areaModel] then
@@ -1199,6 +1241,13 @@ RunService.PostSimulation:Connect(function()
 	if not Parried2 and typeof(predictionPos) == "Vector3" and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
 		Parried2 = true
 		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		interval:SetText(string.format("%d/s", realCPS))
+		task.wait(1)
 	end
 end)
 
