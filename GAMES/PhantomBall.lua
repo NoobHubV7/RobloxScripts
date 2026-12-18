@@ -615,10 +615,7 @@ local function requireByName(name, exportKey)
 		return nil
 	end
 
-	local mod = (runtimeLib and type(runtimeLib.import) == "function")
-		and runtimeLib.import(script, inst)
-		or require(inst)
-
+	local mod = require(inst)
 	if exportKey then
 		return mod[exportKey] or mod
 	end
