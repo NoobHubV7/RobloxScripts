@@ -33,7 +33,7 @@ local Window = Compkiller.new({
 local Watermark = Window:Watermark();
 
 local interval = Watermark:AddText({
-	Icon = "frame",
+	Icon = "mouse-pointer-click",
 	Text = "0/s",
 });
 
