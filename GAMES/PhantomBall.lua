@@ -59,6 +59,7 @@ local lastClickTime = nil
 local realCPS = 0
 local IDLE_RESET = 1
 local windowStart = nil
+local clickInstances = {}
 
 local Config = {
 	RayEnabled = true,
