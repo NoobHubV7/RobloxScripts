@@ -266,28 +266,6 @@ repeat
 	end
 until type(TrainingShared) == "table"
 
-local GameBall
-repeat
-	local ok, mod = pcall(require, ReplicatedStorage.TS.Gameplay.GameBall)
-	if ok and type(mod) == "table" then
-		if mod["GameBall"] then GameBall = mod.GameBall return end
-		GameBall = mod
-	else
-		task.wait()
-	end
-until type(GameBall) == "table"
-
-local BallFeel
-repeat
-	local ok, mod = pcall(require, ReplicatedStorage.TS.BallReplicator.BallFeel)
-	if ok and type(mod) == "table" then
-		if mod["BallFeel"] then BallFeel = BallFeel.GameBall return end
-		BallFeel = mod
-	else
-		task.wait()
-	end
-until type(BallFeel) == "table"
-
 local function getOrBuildAreaEntry(areaModel)
 	if typeof(areaModel) ~= "Instance" or not areaModel:IsDescendantOf(Workspace) then
 		return nil
@@ -644,6 +622,8 @@ local function requireByName(name, exportKey)
 	return mod
 end
 
+local BallFeel = requireByName("BallFeel", "BallFeel")
+local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
 local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
 
