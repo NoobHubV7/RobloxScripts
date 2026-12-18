@@ -750,6 +750,7 @@ local function deflect(vector)
 	local range = syncParryRadius()
 	local predicted = false
 
+ print("BallFeel:", BallFeel, "TryPredictParry:", BallFeel and type(BallFeel.TryPredictParry), "IsAvailable:", ability:IsAvailable(true))
 	if BallFeel and type(BallFeel.TryPredictParry) == "function" and ability:IsAvailable(true) then
 		local okPred, resPred = pcall(function()
 			return BallFeel.TryPredictParry(range)
