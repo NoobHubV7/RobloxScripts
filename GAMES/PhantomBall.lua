@@ -1209,6 +1209,7 @@ RunService.PostSimulation:Connect(function()
 end)
 
 RunService.PreRender:Connect(function()
+	interval:SetText(string.format("%d/s", realCPS))
 	if not visual then
 		return
 	end
@@ -1241,13 +1242,6 @@ RunService.PostSimulation:Connect(function()
 	if not Parried2 and typeof(predictionPos) == "Vector3" and (predictionPos - hrp.Position).Magnitude <= (TrainingShared.DeflectDistance + 1) then
 		Parried2 = true
 		ReplicatedStorage.Training.Remotes.Block:FireServer(cam.CFrame.Position, cam.CFrame.LookVector)
-	end
-end)
-
-task.spawn(function()
-	while true do
-		interval:SetText(string.format("%d/s", realCPS))
-		task.wait(1)
 	end
 end)
 
