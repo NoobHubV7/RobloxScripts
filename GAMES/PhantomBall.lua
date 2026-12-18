@@ -1081,18 +1081,18 @@ local oldNamecall
 oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
 	if getnamecallmethod() == "FireServer" then
 		local pbqRemote = getBlock()
-		ability = ability or findDeflectAbility()
-		if pbqRemote and self == pbqRemote and ability and type(ability.IsAvailable) == "function" and ability:IsAvailable(true) == true then
+		if pbqRemote and self == pbqRemote then
 			local firstArg = select(1, ...)
 			local valid = true
 			if typeof(firstArg) == "buffer" then
 				valid = buffer.len(firstArg) >= 1 and buffer.readu8(firstArg, 0) == 1
 			end
 			if valid then
+				local now = os.clock()
 				if not windowStart then
-					windowStart = os.clock()
+					windowStart = now
 				end
-				table.insert(clickInstances, os.clock())
+				table.insert(clickInstances, now)
 				realCPS = #clickInstances
 			end
 		end
