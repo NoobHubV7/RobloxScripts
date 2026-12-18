@@ -609,13 +609,13 @@ local function findModuleByName(name)
 	return nil
 end
 
-local function requireByName(name, exportKey)
+local function importByName(name, exportKey)
 	local inst = findModuleByName(name)
 	if not inst then
 		return nil
 	end
 
-	local mod = require(inst)
+	local mod = runtimeLib.import(tsFolder, inst)
 	if exportKey then
 		return mod[exportKey] or mod
 	end
