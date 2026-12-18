@@ -767,6 +767,7 @@ local function deflect(vector)
 		ability:SetCooldown(ability:GetBlockCooldown(), true)
 		PredictParry(predicted, now, vector)
 		BindableEvent:Fire(Config:getArgs())
+  print("Success")
 	end
 	getBlock():FireServer(makeArgs(vector))
 end
