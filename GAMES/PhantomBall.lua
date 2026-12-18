@@ -609,7 +609,7 @@ local function findModuleByName(name)
 	return nil
 end
 
-local function importByName(name, exportKey)
+local function requireByName(name, exportKey)
 	local inst = findModuleByName(name)
 	if not inst then
 		return nil
