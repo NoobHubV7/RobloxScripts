@@ -614,15 +614,11 @@ local function requireByName(name, exportKey)
 	if not inst then
 		return nil
 	end
-	local ok, mod = pcall(function()
-		if runtimeLib and type(runtimeLib.import) == "function" then
-			return runtimeLib.import(script, inst)
-		end
-		return require(inst)
-	end)
-	if not ok or type(mod) ~= "table" then
-		return nil
-	end
+
+	local mod = (runtimeLib and type(runtimeLib.import) == "function")
+		and runtimeLib.import(script, inst)
+		or require(inst)
+
 	if exportKey then
 		return mod[exportKey] or mod
 	end
