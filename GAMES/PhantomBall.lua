@@ -1072,8 +1072,9 @@ end)
 
 RunService.Heartbeat:Connect(function()
 	if windowStart and (os.clock() - windowStart) >= 1 then
-		table.clear(clickInstances)
+   table.clear(clickInstances)
 		windowStart = nil
+   interval:SetText(string.format("%d/s", realCPS))
 		realCPS = 0
 	end
 end)
@@ -1090,13 +1091,11 @@ oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
 			end
 			if valid then
    	  local now = os.clock()
-	     if lastClickTime then
-		      local dt = now - lastClickTime
-		      if dt > 0 then
-			       realCPS = 1 / dt
-		      end
-	     end
-	     lastClickTime = now
+      table.insert(clickInstances, now)
+      realCPS = #clickInstances
+      if not windowStart then
+          windowStart = now
+      end
     end
 		end
 	end
@@ -1212,7 +1211,6 @@ RunService.PostSimulation:Connect(function()
 end)
 
 RunService.PreRender:Connect(function()
-	interval:SetText(string.format("%d/s", realCPS))
 	if not visual then
 		return
 	end
