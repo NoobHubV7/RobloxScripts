@@ -1198,9 +1198,13 @@ function doParry(time)
 	end
 end
 
-RunService.PreRender:Connect(doParry)
-RunService.PreSimulation:Connect(doParry)
-RunService.PostSimulation:Connect(doParry)
+task.spawn(function()
+    RunService.PreRender:Connect(doParry)
+    RunService:BindToRenderStep("spam_parry", 100)
+    RunService.PreAnimation:Connect(doParry)
+     RunService.PreSimulation:Connect(doParry)
+     RunService.PostSimulation:Connect(doParry)
+end)
 
 RunService.PostSimulation:Connect(function()
 	if Ownership then return end
@@ -1259,7 +1263,7 @@ do
 	main:AddSlider({
 		Name = "Clicks Per Second",
 		Min = 1,
-		Max = 120,
+		Max = 240,
 		Default = 30,
 		Round = 0,
 		Flag = "dhjwidujd",
