@@ -1094,6 +1094,9 @@ oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
    	            local now = os.clock()
                 table.insert(clickInstances, now)
                 realCPS = #clickInstances
+				if not windowStart then
+					windowStart = now
+				end
             end
 		end
 	end
