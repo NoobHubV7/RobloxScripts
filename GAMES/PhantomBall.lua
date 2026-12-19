@@ -1200,7 +1200,7 @@ end
 
 task.spawn(function()
     RunService.PreRender:Connect(doParry)
-    RunService:BindToRenderStep("spam_parry", 100)
+    RunService:BindToRenderStep("spam_parry", Enum.RenderPriority.Camera.Value, doParry)
     RunService.PreAnimation:Connect(doParry)
      RunService.PreSimulation:Connect(doParry)
      RunService.PostSimulation:Connect(doParry)
