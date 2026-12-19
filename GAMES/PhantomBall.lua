@@ -76,7 +76,7 @@ local Config = {
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
 	Step = 1 / 120,
- Method = "Keypress"
+    ParryMethod = "Keypress"
 }
 
 local function syncParryRadius()
