@@ -470,66 +470,31 @@ local function getTargetPosFromSnap(snap)
 	end
 	local tid = snap.targetId
 	if type(tid) == "number" and tid ~= 0 then
-		local plr = Players:GetPlayerByUserId(tid)
-		local rootPos = getRootPosition(plr)
+		local entity = Players:GetPlayerByUserId(tid) or (PracticeBot and PracticeBot.Find and PracticeBot.Find(tid))
+		local rootPos = getRootPosition(entity)
 		if rootPos then
 			return rootPos
 		end
 	end
-	local dir = (typeof(snap.direction) == "Vector3" and snap.direction.Magnitude > 0.01)
-		and snap.direction.Unit
-		or Vector3.new(0, 0, 1)
-	return (snap.position or Vector3.zero) + dir * 30
+	return nil
 end
 
 local function simulateAtOffset(br, baseSnap, targetPos, offsetSec)
+	if not br or not baseSnap or typeof(baseSnap.position) ~= "Vector3" then
+		return nil
+	end
 	if offsetSec <= 0 then
 		return baseSnap.position
 	end
-	local curSnap = baseSnap
-	local remaining = offsetSec
-	local pos = baseSnap.position
-
-	while remaining > 1e-4 do
-		local chunk = math.min(remaining, 1)
-		local ok, nextPos = pcall(function()
-			return br:SimulateFrom(curSnap, chunk, targetPos, 1)
-		end)
-		if not ok or typeof(nextPos) ~= "Vector3" then
-			break
-		end
-		local delta = nextPos - pos
-		local nextDir = delta.Magnitude > 1e-5 and delta.Unit or curSnap.direction
-		pos = nextPos
-		remaining = remaining - chunk
-
-		if remaining > 1e-4 then
-			curSnap = {
-				position = nextPos,
-				direction = nextDir,
-				speed = curSnap.speed or 0,
-				maxSpeed = curSnap.maxSpeed or curSnap.speed or 0,
-				accel = curSnap.accel or 0,
-				curveTime = (curSnap.curveTime or 0) + chunk,
-				curveTimeMax = curSnap.curveTimeMax or 0,
-				curveAxis = curSnap.curveAxis,
-				grace = curSnap.grace or false,
-				oldGrace = curSnap.oldGrace or false,
-				possessed = curSnap.possessed or false,
-				locked = curSnap.locked or false,
-				bouncesLeft = curSnap.bouncesLeft or 0,
-				flightTime = (curSnap.flightTime or 0) + chunk,
-				noSpeedFeel = curSnap.noSpeedFeel or false,
-				targetId = curSnap.targetId,
-				targetPosition = targetPos,
-				serverTime = (curSnap.serverTime or 0) + chunk,
-			}
-		end
+	local clampedOffset = math.min(offsetSec, 1)
+	local ok, pos = pcall(function()
+		return br:SimulateFrom(baseSnap, clampedOffset, targetPos, clampedOffset)
+	end)
+	if ok and typeof(pos) == "Vector3" then
+		return pos
 	end
-
-	return pos
+	return baseSnap.position
 end
-
 local function buildSmoothCurvePoints(rawPts, pull)
 	if #rawPts < 3 or pull <= 0 then
 		return rawPts
@@ -587,18 +552,6 @@ local function trimTrailBehindBall(points, ballPos)
 end
 
 local function getCurrentBallPosition(br, snap, targetPos, age)
-	if br.lastRenderPosition then
-		return br.lastRenderPosition
-	end
-	if type(br.SampleHistory) == "function" and br.history and #br.history > 0 then
-		local nowServer = Workspace:GetServerTimeNow()
-		local ok, okPos = pcall(function()
-			return br:SampleHistory(br.history[1], br.history[2], nowServer)
-		end)
-		if ok and typeof(okPos) == "Vector3" then
-			return okPos
-		end
-	end
 	local simPos = simulateAtOffset(br, snap, targetPos, math.clamp(age, 0, 1))
 	return simPos or snap.position
 end
