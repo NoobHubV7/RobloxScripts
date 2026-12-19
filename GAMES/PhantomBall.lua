@@ -1188,12 +1188,13 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
+local abc = os.clock
 function doParry(time)
-	if not SpamParry or (tick() - lastTime) < (CPS or time) then
+	if not SpamParry or (abc() - lastTime) < (CPS or time) then
 		return
 	end
-	if SpamParry and (tick() - lastTime) >= (CPS or time) then
-		lastTime = tick()
+	if SpamParry and (abc() - lastTime) >= (CPS or time) then
+		lastTime = abc()
 		deflect(workspace.CurrentCamera.CFrame.LookVector)
 	end
 end
