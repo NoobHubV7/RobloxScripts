@@ -1073,14 +1073,10 @@ end)
 
 RunService.Heartbeat:Connect(function()
 	if windowStart and (os.clock() - windowStart) >= 1 then
+		windowStart = os.clock()
         table.clear(clickInstances)
         interval:SetText(string.format("%d/s", realCPS))
 		realCPS = 0
-		windowStart = nil
-	end
-	if not windowStart and #clickInstances <= 0 then
-		realCPS = 0
-		interval:SetText(string.format("%d/s", realCPS))
 	end
 end)
 
