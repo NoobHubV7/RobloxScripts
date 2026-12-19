@@ -1199,9 +1199,11 @@ function doParry(time)
 end
 
 task.spawn(function()
-    RunService.PreRender:Connect(doParry)
-    RunService:BindToRenderStep("spam_parry", Enum.RenderPriority.Camera.Value, doParry)
-    RunService.PreAnimation:Connect(doParry)
+     RunService.PreRender:Connect(doParry)
+	 RunService:BindToRenderStep("spam_parry", Enum.RenderPriority.First.Value, doParry)
+     RunService:BindToRenderStep("spam_parry2", Enum.RenderPriority.Camera.Value, doParry)
+	 RunService:BindToRenderStep("spam_parry3", Enum.RenderPriority.Character.Value, doParry)
+     RunService.PreAnimation:Connect(doParry)
      RunService.PreSimulation:Connect(doParry)
      RunService.PostSimulation:Connect(doParry)
 end)
@@ -1263,7 +1265,7 @@ do
 	main:AddSlider({
 		Name = "Clicks Per Second",
 		Min = 1,
-		Max = 240,
+		Max = 360,
 		Default = 30,
 		Round = 0,
 		Flag = "dhjwidujd",
