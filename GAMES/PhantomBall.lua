@@ -1073,9 +1073,9 @@ end)
 
 RunService.Heartbeat:Connect(function()
 	if windowStart and (os.clock() - windowStart) >= 1 then
-   table.clear(clickInstances)
-		windowStart = nil
-   interval:SetText(string.format("%d/s", realCPS))
+        table.clear(clickInstances)
+		windowStart = os.clock()
+        interval:SetText(string.format("%d/s", realCPS))
 		realCPS = 0
 	end
 end)
@@ -1091,13 +1091,10 @@ oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
 				valid = buffer.len(firstArg) >= 1 and buffer.readu8(firstArg, 0) == 1
 			end
 			if valid then
-   	  local now = os.clock()
-      table.insert(clickInstances, now)
-      realCPS = #clickInstances
-      if not windowStart then
-          windowStart = now
-      end
-    end
+   	            local now = os.clock()
+                table.insert(clickInstances, now)
+                realCPS = #clickInstances
+            end
 		end
 	end
 	return oldNamecall(self, ...)
