@@ -495,61 +495,6 @@ local function simulateAtOffset(br, baseSnap, targetPos, offsetSec)
 	end
 	return baseSnap.position
 end
-local function buildSmoothCurvePoints(rawPts, pull)
-	if #rawPts < 3 or pull <= 0 then
-		return rawPts
-	end
-
-	local out = { rawPts[1] }
-	for i = 2, #rawPts - 1 do
-		local pPrev = rawPts[i - 1]
-		local pCur = rawPts[i]
-		local pNext = rawPts[i + 1]
-
-		local a = pPrev:Lerp(pCur, 1 - pull * 0.5)
-		local b = pCur:Lerp(pNext, pull * 0.5)
-
-		table.insert(out, a)
-		table.insert(out, (a * 0.25 + pCur * 0.5 + b * 0.25))
-		table.insert(out, b)
-	end
-	table.insert(out, rawPts[#rawPts])
-	return out
-end
-
-local function trimTrailBehindBall(points, ballPos)
-	if not ballPos or #points < 2 then
-		return points
-	end
-
-	local bestSeg = 1
-	local bestT = 0
-	local bestDist = math.huge
-
-	for i = 1, #points - 1 do
-		local a, b = points[i], points[i + 1]
-		local ab = b - a
-		local lenSq = ab.Magnitude ^ 2
-		local t = 0
-		if lenSq > 1e-6 then
-			t = math.clamp((ballPos - a):Dot(ab) / lenSq, 0, 1)
-		end
-		local proj = a + ab * t
-		local d = (ballPos - proj).Magnitude
-		if d < bestDist then
-			bestDist = d
-			bestSeg = i
-			bestT = t
-		end
-	end
-
-	local cutPt = points[bestSeg]:Lerp(points[bestSeg + 1], bestT)
-	local trimmed = { cutPt }
-	for i = bestSeg + 1, #points do
-		table.insert(trimmed, points[i])
-	end
-	return trimmed
-end
 
 local function getCurrentBallPosition(br, snap, targetPos, age)
 	local simPos = simulateAtOffset(br, snap, targetPos, math.clamp(age, 0, 1))
@@ -727,7 +672,7 @@ local function deflect(vector)
 		ability:SetCooldown(ability:GetBlockCooldown(), true)
 		BindableEvent:Fire(Config:getArgs())
 	end
- getBlock():FireServer(makeArgs(vector))
+    getBlock():FireServer(makeArgs(vector))
 end
 
 local function onClientTick()
@@ -936,44 +881,6 @@ local function isInClash(targetPlayer, ballPart)
 	return false
 end
 
-local segmentPool = {}
-local function renderCurve(points, activeColor)
-	local colorToUse = activeColor or Config.RayColor
-	local segs = math.max(0, #points - 1)
-	for i = 1, math.max(segs, #segmentPool) do
-		local part = segmentPool[i]
-		if i <= segs then
-			if not part then
-				part = Instance.new("Part")
-				part.Name = "BallCurveSegment_" .. i
-				part.Anchored = true
-				part.CanCollide = false
-				part.CanTouch = false
-				part.CanQuery = false
-				part.CastShadow = false
-				part.Material = Enum.Material.Neon
-				segmentPool[i] = part
-			end
-			part.Color = colorToUse
-			part.Transparency = Config.RayTransparency
-
-			local a, b = points[i], points[i + 1]
-			local dist = (b - a).Magnitude
-			if dist >= 0.04 then
-				if part.Parent ~= Workspace then
-					part.Parent = Workspace
-				end
-				part.Size = Vector3.new(Config.Thickness, Config.Thickness, dist)
-				part.CFrame = CFrame.lookAt((a + b) * 0.5, b)
-			else
-				part.Parent = nil
-			end
-		elseif part then
-			part.Parent = nil
-		end
-	end
-end
-
 local function getData()
 	return (type(BallReplicator) == "table") and BallReplicator.syncData or nil
 end
@@ -1101,49 +1008,23 @@ RunService.Heartbeat:Connect(function(dt)
 		visual.Size = visual.Size:Lerp(Vector3.new(diam, diam, diam), 0.4)
 	end
 
-	if not Config.RayEnabled or type(BallReplicator) ~= "table" or not BallReplicator.hasState then
-		renderCurve({})
-		return
-	end
-
 	local history = BallReplicator.history
 	local snap = history and history[#history]
-	if not snap or typeof(snap.position) ~= "Vector3" then
-		renderCurve({})
-		return
-	end
 
 	local snapLatency = getSnapLatencySec(snap)
 
 	local targetPos = getTargetPosFromSnap(snap)
 	local age = snapLatency
 
-	local rawPts = {}
-	for i = 0, Config.Samples do
-		local alpha = i / Config.Samples
-		local offset = age + Config.HorizonSec * alpha
-		local pt = simulateAtOffset(BallReplicator, snap, targetPos, offset)
-		if pt then
-			table.insert(rawPts, pt)
-		end
-	end
-
-	local drawPts = buildSmoothCurvePoints(rawPts, Config.CurvePull)
-	if Config.TrimPassedTrail and #drawPts >= 2 then
-		local ballPos = getCurrentBallPosition(BallReplicator, snap, targetPos, age)
-		drawPts = trimTrailBehindBall(drawPts, ballPos)
-	end
-
 	local ready = Config:tryDeflect(BallReplicator, snap, targetPos, age, snapLatency, dt)
-	renderCurve(drawPts, ready and Config.AlertColor or Config.RayColor)
 
 	if enabled and ready and not Parried and not SpamParry then
 		Parried = true
 		if Config.ParryMethod == "Remote" then
 	      	deflect(getCurveDirection())
-   elseif Config.ParryMethod == "Keypress" then
-       TouchTap:Fire()
-   end
+        elseif Config.ParryMethod == "Keypress" then
+            TouchTap:Fire()
+        end
 	end
 end)
 
