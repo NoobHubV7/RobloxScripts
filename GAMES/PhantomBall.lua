@@ -770,9 +770,9 @@ local function deflect(vector)
 			state.PendingPressAt = now
 		end
 		ability:SetCooldown(ability:GetBlockCooldown(), true)
+		getBlock():FireServer(makeArgs(vector))
 		BindableEvent:Fire(Config:getArgs())
 	end
-	getBlock():FireServer(makeArgs(vector))
 end
 
 local function onClientTick()
