@@ -75,7 +75,8 @@ local Config = {
 	OnlyWhenTargeted = true,
 	ParryRadius = player:GetAttribute("DeflectRange") or 8.5,
 	CooldownSec = 0.25,
-	Step = 1 / 120
+	Step = 1 / 120,
+ Method = "Keypress"
 }
 
 local function syncParryRadius()
@@ -639,6 +640,7 @@ local BallFeel = requireByName("BallFeel", "BallFeel")
 local GameBall = requireByName("GameBall", "GameBall")
 local GameInfo = requireByName("GameInfo", "GameInfo")
 local BindableEvent = game:GetService("ReplicatedStorage").TS.BindableManager["BE/LocalBlockFeedback"]
+local TouchTap = ReplicatedStorage.TouchTap
 
 local state = {
 	Owner = player,
@@ -770,9 +772,9 @@ local function deflect(vector)
 			state.PendingPressAt = now
 		end
 		ability:SetCooldown(ability:GetBlockCooldown(), true)
-		getBlock():FireServer(makeArgs(vector))
 		BindableEvent:Fire(Config:getArgs())
 	end
+ getBlock():FireServer(makeArgs(vector))
 end
 
 local function onClientTick()
@@ -1184,7 +1186,11 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if enabled and ready and not Parried and not SpamParry then
 		Parried = true
-		deflect(getCurveDirection())
+		if Config.ParryMethod == "Remote" then
+	      	deflect(getCurveDirection())
+   elseif Config.ParryMethod == "Keypress" then
+       TouchTap:Fire()
+   end
 	end
 end)
 
@@ -1195,7 +1201,11 @@ function doParry(time)
 	end
 	if SpamParry and (abc() - lastTime) >= (CPS or time) then
 		lastTime = abc()
-		deflect(workspace.CurrentCamera.CFrame.LookVector)
+   if Config.ParryMethod == "Remote" then
+	      	deflect(workspace.CurrentCamera.CFrame.LookVector)
+   elseif Config.ParryMethod == "Keypress" then
+       TouchTap:Fire()
+   end
 	end
 end
 
@@ -1281,6 +1291,15 @@ do
 		Flag = "curve_ball_mode",
 		Callback = function(Value)
 			selectedCurveMode = Value
+		end
+	})
+ main:AddDropdown({
+		Name = "Parry Method",
+		Default = Config.ParryMethod,
+		Values = {"Remote","Keypress"},
+		Flag = "parry_method",
+		Callback = function(Value)
+			Config.ParryMethod = Value
 		end
 	})
 	main:AddToggle({
