@@ -6,6 +6,10 @@ if not game.ReplicatedStorage:FindFirstChild("TS") then
     return warn("Game not support!")
 end
 
+if not game.ReplicatedStorage:FindFirstChild("TS"):FindFirstChild("BallReplicator") then
+    return warn("Game not support!")
+end
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
