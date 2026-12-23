@@ -3,7 +3,7 @@ if not game:IsLoaded() then
 end
 
 if not game.ReplicatedStorage:FindFirstChild("TS") and not game.ReplicatedStorage:FindFirstChild("TS"):FindFirstChild("BallReplicator") then
-    warn("Game not support!")
+    return warn("Game not support!")
 end
 
 local Players = game:GetService("Players")
