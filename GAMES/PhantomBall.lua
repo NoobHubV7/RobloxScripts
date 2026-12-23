@@ -2,7 +2,7 @@ if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
-if not game.ReplicatedStorage:FindFirstChild("TS") and not game.ReplicatedStorage:FindFirstChild("TS"):FindFirstChild("BallReplicator") then
+if not game.ReplicatedStorage:FindFirstChild("TS") then
     return warn("Game not support!")
 end
 
